@@ -1,0 +1,313 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Variable.woff2') format('woff2-variations'), url('/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Variable.woff2') format('woff2-variations'), url('/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --color-canvas: #f1f3f6;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-border: #d8dce0;
+  --color-accent-emerald: #00823b;
+  --color-accent-amber: #fbad26;
+  --color-accent-violet: #0063a3;
+  --color-slate-muted: #7c878e;
+}
+
+:root {
+  color-scheme: light;
+  --trimble-blue: #0063a3;
+  --trimble-blue-dark: #004f83;
+  --trimble-gray-dark: #252a2e;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #f1f3f6;
+  color: #252a2e;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: rgba(0, 99, 163, 0.2);
+  color: #252a2e;
+}
+
+@layer utilities {
+  /* Branded keyboard-focus ring, used in place of focus:outline-hidden alone.
+     Visible only for keyboard navigation; mouse/touch focus stays quiet. */
+  .focus-ring {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  .focus-ring:focus-visible {
+    outline: 2px solid #0063a3;
+    outline-offset: 2px;
+  }
+  /* For controls sitting on the dark navy header/nav, where the brand-blue
+     ring would sit too close in value to read against the background. */
+  .focus-ring-invert:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+}
+
+/* Modus standard scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f3f6;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5ccd3;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #7c878e;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dialog motion                                                       */
+/* One authored moment: the scrim fades and blurs in, the panel rises  */
+/* into place. Every keyframe has only a `from`, so the resting state  */
+/* is the element's own styling and nothing hides if animation is off. */
+/* ------------------------------------------------------------------ */
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes row-flash {
+  from {
+    background-color: #cfe7f3;
+  }
+}
+
+@layer utilities {
+  .modal-scrim {
+    animation: scrim-in 220ms ease-out;
+  }
+  .modal-panel {
+    animation: panel-in 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .drawer-panel {
+    animation: drawer-in 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-scrim,
+  .modal-panel,
+  .drawer-panel {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Menu cards                                                          */
+/*                                                                     */
+/* A pane of glass that tilts under the pointer. The tilt, parallax    */
+/* layers and moving reflection follow marcreichel/apple-tv-card       */
+/* (MIT); the glass follows archisvaze/liquid-glass (MIT).             */
+/* ------------------------------------------------------------------ */
+
+/* The page background shared by every admin page: soft colour, a faint grid and thin rings. The colour
+   alone gave the glass nothing to bend; the fine lines are what make the refraction at a card's rim visible. */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(54rem 38rem at 6% -4%, rgba(74, 163, 223, 0.5), transparent 62%),
+    radial-gradient(48rem 34rem at 100% 8%, rgba(155, 140, 240, 0.42), transparent 62%),
+    radial-gradient(54rem 38rem at 40% 108%, rgba(60, 192, 176, 0.42), transparent 62%),
+    radial-gradient(34rem 28rem at 88% 88%, rgba(255, 196, 107, 0.42), transparent 62%),
+    linear-gradient(135deg, #e8f2fb 0%, #f1eefb 52%, #e6f5f1 100%);
+}
+.app-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(20, 40, 75, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(20, 40, 75, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.app-backdrop__rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(70, 105, 160, 0.5);
+  stroke-width: 2.5;
+}
+
+.tilt-container {
+  position: relative;
+}
+
+.glass-card {
+  --glass-radius: 32px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 10.5rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--glass-radius);
+  isolation: isolate;
+  overflow: hidden;
+  color: #1b2a38;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 4px 24px rgba(0, 40, 90, 0.14);
+  transform-origin: 50%;
+  transform-style: preserve-3d;
+  transition: transform 50ms ease-in-out, box-shadow 200ms ease-out;
+  outline: none;
+}
+
+/* The tint, and the soft light along the inside of the rim. */
+.glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 0 20px -5px rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* The glass itself: frosted by default, refracting where the browser can run an SVG filter on the backdrop. */
+.glass-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  isolation: isolate;
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+}
+[data-glass='svg'] .glass-card::after {
+  backdrop-filter: url(#showrunner-glass);
+  -webkit-backdrop-filter: url(#showrunner-glass);
+}
+
+.glass-card.is-active,
+.glass-card:focus-visible {
+  box-shadow: 0 1.5rem 2rem 0.25rem rgba(0, 40, 90, 0.28);
+}
+.glass-card:focus-visible {
+  transform: translateZ(4rem);
+  outline: 3px solid #0063a3;
+  outline-offset: 3px;
+}
+
+/* Parallax layers: each shifts by its own factor (--k) as the card tilts (--tx, --ty). */
+.glass-card__layer {
+  position: relative;
+  z-index: 1;
+  transform: scale(var(--s, 1)) translate(calc(var(--tx, 0) * var(--k, 0) * 1px), calc(var(--ty, 0) * var(--k, 0) * 1px));
+  transition: transform 50ms ease-in-out;
+}
+.glass-card__mark {
+  position: absolute;
+  right: -0.9rem;
+  bottom: -1rem;
+  z-index: 1;
+  color: #0063a3;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* The highlight that follows the pointer. */
+.glass-card__reflection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: calc(var(--rs, 300) * 1px);
+  height: calc(var(--rs, 300) * 1px);
+  margin: calc(var(--rs, 300) * -0.5px) 0 0 calc(var(--rs, 300) * -0.5px);
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.47), transparent 70%);
+  opacity: 0;
+  transform: translate(calc(var(--rx, 0) * 1px), calc(var(--ry, 0) * 1px));
+  transition: opacity 120ms ease-out;
+}
+.glass-card.is-active .glass-card__reflection {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card,
+  .glass-card__layer,
+  .glass-card__reflection {
+    transition: none;
+  }
+}
+
+/* Where transparency is turned off, use a solid card so nothing depends on what is behind it. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card::before {
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+  .glass-card::after,
+  [data-glass='svg'] .glass-card::after {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-card {
+    border: 1px solid CanvasText;
+  }
+}
