@@ -6,8 +6,12 @@ import { calls, firestoreFake, mode, resetFake, store, writes } from '@/test/fak
 
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
 const callable = { fail: false, calls: 0 };
+const regionsAsked: (string | undefined)[] = [];
 vi.mock('firebase/functions', () => ({
-  getFunctions: () => ({}),
+  getFunctions: (_app: unknown, region?: string) => {
+    regionsAsked.push(region);
+    return {};
+  },
   httpsCallable: () => async () => {
     callable.calls += 1;
     if (callable.fail) throw new Error('functions unavailable');
@@ -212,5 +216,29 @@ describe('an admin change gives the event its staff link without needing the ser
     } finally {
       store.set = original;
     }
+  });
+});
+
+
+describe('the region the callable functions are reached in', () => {
+  const useRegion = async (region?: string) => {
+    regionsAsked.length = 0;
+    vi.resetModules();
+    vi.stubEnv('VITE_FIREBASE_API_KEY', 'test-key');
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'test-project');
+    vi.stubEnv('VITE_FIREBASE_FUNCTIONS_REGION', region ?? '');
+    const module = await import('@/lib/firebase');
+    await module.pushEventToFirebaseAsAdmin({ config: config(), slots: [], roster: [] } as never);
+  };
+
+  it('uses the default region when none is set', async () => {
+    await useRegion();
+    expect(regionsAsked.length).toBeGreaterThan(0);
+    expect(regionsAsked.every((r) => r === undefined)).toBe(true);
+  });
+
+  it('uses the region that was set, ignoring stray spaces', async () => {
+    await useRegion('  europe-west2 ');
+    expect(regionsAsked.every((r) => r === 'europe-west2')).toBe(true);
   });
 });

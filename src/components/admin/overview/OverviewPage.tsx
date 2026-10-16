@@ -11,6 +11,8 @@ import { readModuleLocal } from '@/lib/moduleStore';
 import { normaliseTasks, taskStats, TASKS_MODULE_ID } from '@/lib/tasks';
 import { formatDate } from '@/lib/utils';
 import { MODULE_ICONS } from '../moduleIcons';
+import { ModulesForEventPanel } from '../ModulesForEventPanel';
+import { useModuleSettings } from '@/lib/moduleSettings';
 
 interface OverviewPageProps {
   event: EventConfig;
@@ -40,8 +42,11 @@ const daysUntil = (iso: string): number | null => {
 export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpenModule }) => {
   const modalRef = usePageFocus();
   const [filter, setFilter] = useState<ModuleState | 'all'>('all');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const moduleSettings = useModuleSettings(event.id);
+  const { notRequired } = moduleSettings;
 
-  const rows = useMemo(
+  const allRows = useMemo(
     () =>
       ADMIN_MODULES.filter((m) => m.id !== 'overview').map((module) => ({
         module,
@@ -49,9 +54,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
       })),
     [event.id]
   );
+  // Areas marked not required are kept out of the counts, the progress and the tasks, and listed on their own at the end.
+  const rows = allRows.filter((r) => !notRequired.has(r.module.id));
+  const skipped = allRows.filter((r) => notRequired.has(r.module.id));
 
   const counts = STATE_ORDER.reduce((acc, s) => ({ ...acc, [s]: rows.filter((r) => r.summary.state === s).length }), {} as Record<ModuleState, number>);
-  const taskTotals = taskStats(normaliseTasks(readModuleLocal<TasksData>(event.id, TASKS_MODULE_ID)?.data).tasks);
+  const taskTotals = taskStats(normaliseTasks(readModuleLocal<TasksData>(event.id, TASKS_MODULE_ID)?.data).tasks.filter((t) => !t.moduleId || !notRequired.has(t.moduleId)));
   const days = daysUntil(event.startDate);
 
   const shown = rows.filter((r) => filter === 'all' || r.summary.state === filter);
@@ -78,6 +86,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
         </div>
 
         <div className="flex-1 overflow-y-auto bg-[#f8f9fa] p-4 sm:p-5 space-y-4">
+          <ModulesForEventPanel settings={moduleSettings} open={panelOpen} onToggle={() => setPanelOpen((v) => !v)} />
+
           <section aria-label="Event at a glance" className="rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               <div>
@@ -142,9 +152,43 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
               </ul>
             </section>
           ))}
+
+          {skipped.length > 0 && (
+            <section aria-labelledby="ov-not-required">
+              <h2 id="ov-not-required" className="mb-1.5 text-base font-bold text-[#14284b]">
+                Not required for this event
+              </h2>
+              <ul className="divide-y divide-[#e7eaef] rounded border border-[#d8dce0] bg-white shadow-2xs">
+                {skipped.map(({ module }) => (
+                  <SkippedRow key={module.id} module={module} onOpen={() => onOpenModule(module.id)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </section>
     </div>
+  );
+};
+
+const SkippedRow: React.FC<{ module: AdminModuleItem; onOpen: () => void }> = ({ module, onOpen }) => {
+  const Icon = MODULE_ICONS[module.iconName] || Layers;
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="focus-ring group flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-[#f0f7fb]">
+        <span className="mt-0.5 shrink-0 rounded border border-[#f2b8b5] bg-[#fdecec] p-1.5 text-[#9e1b16]">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-[#252a2e]">{module.title}</span>
+            <span className="rounded border border-[#f2b8b5] bg-[#fdecec] px-1.5 py-0.5 text-[11px] font-semibold text-[#9e1b16]">Not required</span>
+          </span>
+          <span className="mt-0.5 block text-xs text-[#46535e]">Data retained; excluded from event progress.</span>
+        </span>
+        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#9aa5ad] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0063a3] motion-reduce:transition-none" aria-hidden="true" />
+      </button>
+    </li>
   );
 };
 

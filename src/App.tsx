@@ -6,6 +6,9 @@ import { DatabaseRequiredScreen } from '@/components/common/DatabaseRequiredScre
 import { NotFoundPage } from '@/components/common/NotFoundPage';
 import { PageSpinner } from '@/components/common/PageSpinner';
 import { AccessCheckFailed } from '@/components/common/AccessCheckFailed';
+import { AuthActionPage } from '@/components/auth/AuthActionPage';
+import { parseAuthAction } from '@/lib/authAction';
+import type { AuthAction } from '@/lib/authAction';
 import { ensurePublicLinks, isFirebaseConfigured, retryAdminCheck, subscribeToAdminAuth, signOutAdmin } from '@/lib/firebase';
 import type { AdminAuthStatus } from '@/lib/firebase';
 import { hrefs, isAdminOnlyRoute, parseRoute } from '@/lib/route';
@@ -25,6 +28,8 @@ export default function App() {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authStatus, setAuthStatus] = useState<AdminAuthStatus>('signed_out');
+  // An invitation or reset link opens the app with its code in the address. Read once, then cleared when done.
+  const [authAction, setAuthAction] = useState<AuthAction | null>(() => parseAuthAction(window.location.search));
 
   useEffect(() => {
     const handleHashChange = () => setRoute(parseRoute(window.location.hash));
@@ -49,6 +54,22 @@ export default function App() {
 
   if (!isFirebaseConfigured) {
     return <DatabaseRequiredScreen />;
+  }
+
+  if (authAction) {
+    return (
+      <Layout currentRoute="authaction" isAdminAuthenticated={false} adminEmail={null} onSignOut={() => signOutAdmin()}>
+        <AuthActionPage
+          action={authAction}
+          onDone={() => {
+            // Drop the code from the address, so reloading does not show it again, and go on to sign in.
+            window.history.replaceState(null, '', `${window.location.pathname}#/`);
+            setAuthAction(null);
+            setRoute(parseRoute('#/'));
+          }}
+        />
+      </Layout>
+    );
   }
 
   // The menu, its pages and the create page are for signed-in admins. The staff page is open to anyone with its link.

@@ -4,6 +4,7 @@ import type { EventConfig, StaffMember } from '@/types';
 import { toast } from '@/components/common/Toast';
 import { cn } from '@/lib/utils';
 import { useModalA11y } from '@/lib/hooks';
+import { buildAppUrl } from '@/lib/appAddress';
 
 interface ZeroHourDrawerProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ export const ZeroHourDrawer: React.FC<ZeroHourDrawerProps> = ({
   if (!isOpen) return null;
 
   const zeroHoursStaff = roster.filter((m) => m.totalBookedHours === 0);
-  const publicUrl = `${window.location.origin}${window.location.pathname}#/event/${config.publicKey}`;
+  const publicUrl = buildAppUrl(`#/event/${config.publicKey}`);
 
   // Slack reminder format specified by user prompt
   const slackMessage = `Hey team! We still have open expo floor slots for ${config.title}. If you haven't claimed your required ${targetHours} hours yet, please grab your shifts here: ${publicUrl} - Thanks!`;

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import adminUsersModule from './adminUsers.js';
 
-const { createAdminUserService, ServiceError } = adminUsersModule;
+const { createAdminUserService, ServiceError, normaliseOrigin } = adminUsersModule;
 
 const OWNERS = ['owner@example.com', 'Second.Owner@Example.com'];
 const NOW = new Date('2026-10-14T12:00:00.000Z');
@@ -36,6 +36,11 @@ function fakeAuth(existing = []) {
       return users.get(email);
     },
     revokeRefreshTokens: async (uid) => void revoked.push(uid),
+    linksMade: [],
+    generatePasswordResetLink: async function (email) {
+      this.linksMade.push(email);
+      return `https://some-project.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=CODE_${email.length}x&apiKey=k&lang=en`;
+    },
   };
 }
 
@@ -164,5 +169,101 @@ describe('list', () => {
     expect(out.owners).toEqual(['owner@example.com', 'second.owner@example.com']);
     expect(out.admins.map((a) => a.email)).toEqual(['second@example.com', 'first@example.com']);
     expect(out.admins[0]).toMatchObject({ addedBy: 'owner@example.com' });
+  });
+});
+
+
+describe('normaliseOrigin', () => {
+  it('keeps just the origin of an https address', () => {
+    expect(normaliseOrigin('https://app.example.com/')).toBe('https://app.example.com');
+    expect(normaliseOrigin('https://app.example.com/some/path?x=1#/hub')).toBe('https://app.example.com');
+    expect(normaliseOrigin('  https://app.example.com:8443  ')).toBe('https://app.example.com:8443');
+  });
+  it('allows http only on this machine, for development', () => {
+    expect(normaliseOrigin('http://localhost:3000')).toBe('http://localhost:3000');
+    expect(normaliseOrigin('http://127.0.0.1:3000/')).toBe('http://127.0.0.1:3000');
+    expect(normaliseOrigin('http://app.example.com')).toBeNull();
+  });
+  it('refuses anything that is not a plain web address', () => {
+    for (const bad of ['', 'javascript:alert(1)', 'data:text/html,x', 'ftp://x.com', 'https://user:pass@evil.com', '//evil.com', 'not a url', undefined, null]) {
+      expect(normaliseOrigin(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
+describe('createInvite', () => {
+  const APP = 'https://showrunner.example.com';
+
+  it('builds a link to the app\'s own page, carrying the code Firebase made', async () => {
+    await svc.grant('owner@example.com', 'new@example.com');
+    const result = await svc.createInvite('new@example.com', APP);
+    expect(result.link).toBe(`${APP}/?mode=resetPassword&oobCode=CODE_15x&invited=1`);
+    expect(result.link).not.toContain('firebaseapp.com');
+    expect(auth.linksMade).toEqual(['new@example.com']);
+  });
+
+  it('works again for someone already granted, which the first grant\'s one-time email could not', async () => {
+    await svc.grant('owner@example.com', 'new@example.com');
+    const first = await svc.createInvite('new@example.com', APP);
+    const second = await svc.createInvite('new@example.com', APP);
+    expect(second.link).toBe(first.link);
+    expect(auth.linksMade).toHaveLength(2);
+  });
+
+  it('works after access was revoked and granted again', async () => {
+    await svc.grant('owner@example.com', 'back@example.com');
+    await svc.revoke('owner@example.com', 'back@example.com');
+    await svc.grant('owner@example.com', 'back@example.com'); // the account exists already, so no new one is made
+    const result = await svc.createInvite('back@example.com', APP);
+    expect(result.accountCreated).toBe(false);
+    expect(result.link).toContain('oobCode=');
+  });
+
+  it('is for admins only: not for someone who was never granted, or has been revoked', async () => {
+    await rejects(svc.createInvite('stranger@example.com', APP), 'failed-precondition');
+    await svc.grant('owner@example.com', 'gone@example.com');
+    await svc.revoke('owner@example.com', 'gone@example.com');
+    await rejects(svc.createInvite('gone@example.com', APP), 'failed-precondition');
+  });
+
+  it('can be made for an owner, creating their account if they have none', async () => {
+    const result = await svc.createInvite('second.owner@example.com', APP);
+    expect(result.accountCreated).toBe(true);
+    expect(auth.users.has('second.owner@example.com')).toBe(true);
+  });
+
+  it('does not create an account for anyone who is not an admin', async () => {
+    await rejects(svc.createInvite('stranger@example.com', APP), 'failed-precondition');
+    expect(auth.users.size).toBe(0);
+  });
+
+  it('matches the address whatever its case', async () => {
+    await svc.grant('owner@example.com', 'Mixed.Case@Example.com');
+    expect((await svc.createInvite('  MIXED.case@example.com ', APP)).email).toBe('mixed.case@example.com');
+  });
+
+  it('refuses a bad email or a bad app address, and makes nothing', async () => {
+    await rejects(svc.createInvite('not-an-email', APP), 'invalid-argument');
+    await svc.grant('owner@example.com', 'new@example.com');
+    for (const bad of ['', 'javascript:alert(1)', 'http://app.example.com', 'https://u:p@evil.com']) {
+      await rejects(svc.createInvite('new@example.com', bad), 'invalid-argument');
+    }
+    expect(auth.linksMade).toEqual([]);
+  });
+
+  it('puts the code in the link safely, whatever characters it has', async () => {
+    auth.generatePasswordResetLink = async () => 'https://p.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=a%2Fb%20c%26d&apiKey=k';
+    await svc.grant('owner@example.com', 'new@example.com');
+    const { link } = await svc.createInvite('new@example.com', APP);
+    expect(new URL(link).searchParams.get('oobCode')).toBe('a/b c&d');
+    expect(new URL(link).origin).toBe(APP);
+  });
+
+  it('says so, rather than returning a broken link, if Firebase gave no code', async () => {
+    await svc.grant('owner@example.com', 'new@example.com');
+    auth.generatePasswordResetLink = async () => 'https://p.firebaseapp.com/__/auth/action?mode=resetPassword';
+    await rejects(svc.createInvite('new@example.com', APP), 'internal');
+    auth.generatePasswordResetLink = async () => 'not a url';
+    await rejects(svc.createInvite('new@example.com', APP), 'internal');
   });
 });

@@ -31,7 +31,22 @@ export function useModuleData<T>(
     };
   }, []);
 
+  // The event can change while the page stays (the menu's event picker), or arrive after the page has
+  // started (the menu waits for its event to load). Either way the data on show must be that event's, from
+  // the first frame: it is swapped during the render, so there is no moment showing the previous event's.
+  const key = `${eventId}\u0000${moduleId}`;
+  const [shownKey, setShownKey] = useState(key);
+  if (shownKey !== key) {
+    const next = normalise(loadModule<T>(eventId, moduleId, empty).data);
+    dataRef.current = next;
+    setShownKey(key);
+    setData(next);
+    setSaveState('checking');
+  }
+
   useEffect(() => {
+    // No event yet (a page still finding its event): there is nothing to fetch, and an empty id is not a valid address.
+    if (!eventId) return;
     let cancelled = false;
     pullModule<T>(eventId, moduleId).then((result) => {
       if (cancelled) return;

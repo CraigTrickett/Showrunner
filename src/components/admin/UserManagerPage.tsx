@@ -1,13 +1,10 @@
 import { hrefs } from '@/lib/route';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, ShieldCheck, UserPlus, X } from 'lucide-react';
-import {
-  grantAdminUser,
-  listAdminUsers,
-  revokeAdminUser,
-  sendAdminPasswordReset,
-  type AdminUserList,
-} from '@/lib/firebase';
+import { ArrowLeft, Copy, Loader2, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { createAdminInvite, grantAdminUser, listAdminUsers, revokeAdminUser, type AdminUserList } from '@/lib/firebase';
+import { inviteGmailCompose, inviteMailto, inviteMessage } from '@/lib/authAction';
+import { isPrivateAddress, rebaseLink } from '@/lib/appAddress';
+import { PublicAddressForm } from '@/components/common/PublicAddressForm';
 import { usePageFocus } from '@/lib/hooks';
 import { formatDate } from '@/lib/utils';
 import { formFieldClass } from '@/components/common/StakeholderSelect';
@@ -30,6 +27,12 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  // The invitation link on show, and whose link is being made. A link is a credential, so it is kept only here, in this view.
+  const [invite, setInvite] = useState<{ email: string; link: string } | null>(null);
+  const [inviting, setInviting] = useState<string | null>(null);
+  const [changingAddress, setChangingAddress] = useState(false);
+  const invitePanelRef = useRef<HTMLElement>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
   const me = currentEmail.toLowerCase();
 
   const refresh = useCallback(async () => {
@@ -64,20 +67,43 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
     if (result.data.alreadyAdmin) {
       toast.info(`${address} is already an admin.`);
     } else if (result.data.accountCreated) {
-      // A new account has no password yet. The reset email is how they set one.
-      const sent = await sendAdminPasswordReset(address);
-      toast.success(
-        sent
-          ? `${address} is now an admin. They have been emailed a link to set a password.`
-          : `${address} is now an admin, but the password email could not be sent. They can use "Forgot password" on the sign-in screen.`);
+      // A new account has no password yet, so the link to set one is made at once.
+      toast.success(`${address} is now an admin. Send them the invitation link below.`);
+      await makeInvite(address);
     } else {
-      toast.success(`${address} is now an admin and can sign in with their existing account.`);
+      toast.success(`${address} is now an admin. They can sign in with their existing account, or use Send invite to give them a link to set a password.`);
     }
     setAnnouncement(`${address} granted admin access.`);
     setEmail('');
     await refresh();
     setBusy(false);
     emailRef.current?.focus();
+  };
+
+  const makeInvite = async (address: string) => {
+    setInviting(address);
+    const result = await createAdminInvite(address);
+    setInviting(null);
+    if (result.ok === false) {
+      toast.error(result.error, 'No link made');
+      return;
+    }
+    setChangingAddress(false);
+    setInvite({ email: address, link: result.data.link });
+    setAnnouncement(`Invitation link ready for ${address}.`);
+    // Move to the panel, so the link and its buttons are the next thing a keyboard or screen reader user meets.
+    setTimeout(() => invitePanelRef.current?.focus(), 0);
+  };
+
+  const copyLink = async () => {
+    if (!invite) return;
+    try {
+      await navigator.clipboard.writeText(invite.link);
+      toast.success('Link copied.');
+    } catch {
+      linkRef.current?.select();
+      toast.info('Press Ctrl+C or Cmd+C to copy the selected link.');
+    }
   };
 
   const revoke = async (address: string) => {
@@ -93,6 +119,18 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
     setAnnouncement(`${address} admin access revoked.`);
     await refresh();
   };
+
+  const inviteButton = (address: string) => (
+    <button
+      type="button"
+      disabled={inviting !== null}
+      onClick={() => makeInvite(address)}
+      aria-label={`Send an invitation to ${address}`}
+      className="focus-ring inline-flex min-w-[5.5rem] cursor-pointer items-center justify-center rounded border border-[#0063a3] px-2 py-0.5 text-[11px] font-semibold text-[#0063a3] hover:bg-[#e5f2f8] disabled:cursor-default disabled:opacity-60"
+    >
+      {inviting === address ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : 'Send invite'}
+    </button>
+  );
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
@@ -143,9 +181,83 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
               Grant admin access
             </button>
             <p className="w-full text-[11px] text-[#5b6770]">
-              If they do not have an account yet, one is created and they are emailed a link to set a password.
+              If they do not have an account yet, one is created and you get a link to send them.
             </p>
           </form>
+
+          {invite && (() => {
+            const message = inviteMessage({ email: invite.email, link: invite.link, invitedBy: currentEmail });
+            const linkOrigin = new URL(invite.link).origin;
+            // A link made in AI Studio's private preview opens only for the owner. It is not offered until there is a public address.
+            const needsAddress = isPrivateAddress(linkOrigin);
+            const useAddress = (origin: string) => {
+              setInvite({ ...invite, link: rebaseLink(invite.link, origin) });
+              setChangingAddress(false);
+            };
+            return (
+              <section
+                ref={invitePanelRef}
+                tabIndex={-1}
+                aria-labelledby={`${uid}-invite`}
+                className="space-y-3 rounded border border-[#b9dcf0] bg-[#e5f2f8] p-4 focus:outline-hidden"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h2 id={`${uid}-invite`} className="text-xs font-bold text-[#252a2e]">
+                    Invitation for {invite.email}
+                  </h2>
+                  <button type="button" onClick={() => setInvite(null)} aria-label="Close the invitation" className="focus-ring cursor-pointer rounded p-0.5 text-[#46535e] hover:text-[#252a2e]">
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {needsAddress ? (
+                  <PublicAddressForm onSaved={useAddress} />
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor={`${uid}-link`} className="sr-only">
+                        Invitation link for {invite.email}
+                      </label>
+                      <input id={`${uid}-link`} ref={linkRef} readOnly value={invite.link} onFocus={(e) => e.currentTarget.select()} className={`${formFieldClass} font-mono text-[11px]`} />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={copyLink} className="focus-ring flex cursor-pointer items-center gap-1.5 rounded bg-[#0063a3] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#005084]">
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy link
+                      </button>
+                      <a
+                        href={inviteGmailCompose(invite.email, message)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="focus-ring flex items-center gap-1.5 rounded border border-[#0063a3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0063a3] hover:bg-[#f1f3f6]"
+                      >
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        Email invitation
+                      </a>
+                      <a
+                        href={inviteMailto(invite.email, message)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="focus-ring flex items-center gap-1.5 rounded border border-[#d8dce0] bg-white px-3 py-1.5 text-xs font-semibold text-[#46535e] hover:bg-[#f1f3f6]"
+                      >
+                        Other mail app
+                      </a>
+                    </div>
+                    <p className="text-[11px] text-[#33424f]">
+                      The link opens at <span className="font-semibold">{linkOrigin}</span>.{' '}
+                      <button type="button" onClick={() => setChangingAddress((v) => !v)} aria-expanded={changingAddress} className="focus-ring cursor-pointer rounded font-semibold text-[#0063a3] underline">
+                        Change
+                      </button>
+                    </p>
+                    {changingAddress && <PublicAddressForm onSaved={useAddress} />}
+                    <p className="text-[11px] leading-relaxed text-[#33424f]">
+                      Send this only to {invite.email}: anyone with the link can set a password for that account. It works once and stops working after a short time. If it does, make a new one with Send invite.
+                    </p>
+                  </>
+                )}
+              </section>
+            );
+          })()}
 
           {loadError && (
             <div role="alert" className="flex items-center justify-between gap-3 rounded border border-[#f2b8b5] bg-[#fdecec] px-3 py-2 text-xs text-[#9e1b16]">
@@ -185,7 +297,12 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                         <span className="rounded border border-[#b9dcf0] bg-[#e5f2f8] px-1.5 py-0.5 text-[11px] font-semibold text-[#004f83]">Owner</span>
                       </td>
                       <td className="px-3 py-2 text-[#5b6770]">&ndash;</td>
-                      <td className="px-3 py-2 text-right text-[11px] text-[#5b6770]">Cannot be revoked</td>
+                      <td className="px-3 py-2 text-right">
+                        <span className="inline-flex items-center justify-end gap-2">
+                          {inviteButton(owner)}
+                          <span className="text-[11px] text-[#5b6770]">Cannot be revoked</span>
+                        </span>
+                      </td>
                     </tr>
                   ))}
                   {list.admins.map((a) => {
@@ -204,6 +321,8 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                           {a.addedBy && <span className="block text-[11px] text-[#5b6770]">by {a.addedBy}</span>}
                         </td>
                         <td className="px-3 py-2 text-right">
+                          <span className="inline-flex items-center justify-end gap-2">
+                          {confirming !== a.email && inviteButton(a.email)}
                           {self ? (
                             <span className="text-[11px] text-[#5b6770]">You cannot revoke yourself</span>
                           ) : confirming === a.email ? (
@@ -221,6 +340,7 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                               Revoke
                             </button>
                           )}
+                          </span>
                         </td>
                       </tr>
                     );

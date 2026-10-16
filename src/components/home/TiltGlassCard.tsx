@@ -8,6 +8,8 @@ interface TiltGlassCardProps {
   subtitle: string;
   /** A short plain label, such as "Not built yet". */
   tag?: string;
+  /** 'warning' draws the label in red, for "Not required". */
+  tagTone?: 'default' | 'warning';
 }
 
 const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +19,7 @@ const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.mat
  * at different rates. Only a mouse or pen tilts it. A finger just taps, so scrolling is never held
  * up, and keyboard focus lifts the card without tilting it. With reduced motion it does not move.
  */
-export const TiltGlassCard: React.FC<TiltGlassCardProps> = ({ href, icon: Icon, title, subtitle, tag }) => {
+export const TiltGlassCard: React.FC<TiltGlassCardProps> = ({ href, icon: Icon, title, subtitle, tag, tagTone = 'default' }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLAnchorElement>(null);
   const frame = useRef(0);
@@ -80,7 +82,7 @@ export const TiltGlassCard: React.FC<TiltGlassCardProps> = ({ href, icon: Icon, 
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0063a3] text-white shadow-xs">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
-          {tag && <span className="rounded-full border border-white/70 bg-white/60 px-2 py-0.5 text-[10px] font-semibold text-[#3a4a58]">{tag}</span>}
+          {tag && <span className={`rounded-full border border-white/70 bg-white/60 px-2 py-0.5 text-[10px] font-semibold ${tagTone === 'warning' ? 'text-[#9e1b16]' : 'text-[#3a4a58]'}`}>{tag}</span>}
         </div>
         <div className="glass-card__layer pointer-events-none" style={{ ['--k' as string]: -0.65 }}>
           <h2 className="line-clamp-2 text-sm font-bold leading-tight text-[#14284b]">{title}</h2>

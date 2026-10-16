@@ -8,6 +8,8 @@ import { MODULE_ICONS } from '@/components/admin/moduleIcons';
 import { PageSpinner } from '@/components/common/PageSpinner';
 import { GlassFilter, useGlassFilter } from './GlassFilter';
 import { TiltGlassCard } from './TiltGlassCard';
+import { ModulesForEventPanel } from '@/components/admin/ModulesForEventPanel';
+import { useModuleSettings } from '@/lib/moduleSettings';
 import { EventsUnavailable } from './EventsUnavailable';
 import { useEvents } from './useEvents';
 
@@ -22,6 +24,7 @@ interface Card {
   subtitle: string;
   icon: React.ElementType;
   tag?: string;
+  tagTone?: 'default' | 'warning';
   href: string;
 }
 
@@ -37,6 +40,9 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
   const gridRef = useRef<HTMLDivElement>(null);
 
   const event = events.find((e) => e.id === eventId);
+  const moduleSettings = useModuleSettings(event?.id ?? '');
+  const [managing, setManaging] = useState(false);
+  const notRequired = moduleSettings.notRequired;
 
   // At the root, move to the menu for the event used last (or the newest). The address then names the event.
   useEffect(() => {
@@ -64,7 +70,9 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
       title: m.title,
       subtitle: m.subtitle,
       icon: MODULE_ICONS[m.iconName] || Layers,
-      tag: m.status === 'active' ? undefined : 'Not built yet',
+      // Not required is the more useful thing to say, so it wins over Not built yet.
+      tag: notRequired.has(m.id) ? 'Not required' : m.status === 'active' ? undefined : 'Not built yet',
+      tagTone: notRequired.has(m.id) ? 'warning' : 'default',
       // Expo Booths is the expo floor, which has its own page.
       href: m.id === 'expo-booths' ? hrefs.admin(event.adminKey) : hrefs.module(event.id, m.id),
     }));
@@ -73,7 +81,7 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
     const users = { id: 'user-manager', title: 'User Manager', subtitle: 'Admins and their access', icon: ShieldCheck, href: hrefs.users };
     if (!q || users.title.toLowerCase().includes(q) || users.subtitle.toLowerCase().includes(q)) list.push(users);
     return list;
-  }, [event, searchQuery]);
+  }, [event, searchQuery, notRequired]);
 
   const sampleCard = useCallback(() => gridRef.current?.querySelector<HTMLElement>('.glass-card') ?? null, []);
   const glass = useGlassFilter(sampleCard, CARD_RADIUS, `${event?.id}:${cards.length > 0}`);
@@ -128,6 +136,14 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setManaging((v) => !v)}
+              aria-expanded={managing}
+              className="focus-ring cursor-pointer rounded border border-white/70 bg-white/70 px-3 py-1.5 text-xs font-semibold text-[#1f2f3d] backdrop-blur-sm hover:bg-white hover:text-[#0063a3]"
+            >
+              Manage modules
+            </button>
             {events.length > 1 && (
               <select
                 aria-label="Event"
@@ -152,6 +168,8 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
           </div>
         </div>
 
+        {managing && <ModulesForEventPanel settings={moduleSettings} open onToggle={() => setManaging(false)} />}
+
         <div className="relative max-w-xs">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#1f2f3d]" aria-hidden="true" />
           <label htmlFor="hub-search" className="sr-only">
@@ -174,7 +192,7 @@ export const HubPage: React.FC<HubPageProps> = ({ eventId }) => {
 
         <div ref={gridRef} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {cards.map((card) => (
-            <TiltGlassCard key={card.id} href={card.href} icon={card.icon} title={card.title} subtitle={card.subtitle} tag={card.tag} />
+            <TiltGlassCard key={card.id} href={card.href} icon={card.icon} title={card.title} subtitle={card.subtitle} tag={card.tag} tagTone={card.tagTone} />
           ))}
         </div>
 

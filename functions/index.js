@@ -15,6 +15,11 @@ initializeApp();
 const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID;
 const db = FIRESTORE_DATABASE_ID ? getFirestore(FIRESTORE_DATABASE_ID) : getFirestore();
 
+// Where the callable functions run. The app reaches them in this same region, so it must match
+// VITE_FIREBASE_FUNCTIONS_REGION on the client side (see functions/.env.example). It does not apply
+// to the Firestore trigger, which has to stay in the database's own region.
+const REGION = process.env.FUNCTIONS_REGION || 'us-central1';
+
 const GOOGLE_CLIENT_ID = defineSecret('GOOGLE_OAUTH_CLIENT_ID');
 const GOOGLE_CLIENT_SECRET = defineSecret('GOOGLE_OAUTH_CLIENT_SECRET');
 const GOOGLE_REDIRECT_URI = defineSecret('GOOGLE_OAUTH_REDIRECT_URI');
@@ -55,7 +60,7 @@ function asHttpsError(err) {
   return new HttpsError('internal', 'Something went wrong. Please try again.');
 }
 
-exports.listAdminUsers = onCall(async (request) => {
+exports.listAdminUsers = onCall({ region: REGION }, async (request) => {
   await requireAdmin(request);
   try {
     return await adminUsers.list();
@@ -64,7 +69,7 @@ exports.listAdminUsers = onCall(async (request) => {
   }
 });
 
-exports.grantAdminUser = onCall(async (request) => {
+exports.grantAdminUser = onCall({ region: REGION }, async (request) => {
   const caller = await requireAdmin(request);
   try {
     return await adminUsers.grant(caller, (request.data || {}).email);
@@ -73,10 +78,20 @@ exports.grantAdminUser = onCall(async (request) => {
   }
 });
 
-exports.revokeAdminUser = onCall(async (request) => {
+exports.revokeAdminUser = onCall({ region: REGION }, async (request) => {
   const caller = await requireAdmin(request);
   try {
     return await adminUsers.revoke(caller, (request.data || {}).email);
+  } catch (err) {
+    throw asHttpsError(err);
+  }
+});
+
+exports.createAdminInvite = onCall({ region: REGION }, async (request) => {
+  await requireAdmin(request);
+  try {
+    const data = request.data || {};
+    return await adminUsers.createInvite(data.email, data.origin);
   } catch (err) {
     throw asHttpsError(err);
   }
@@ -91,7 +106,7 @@ const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
  * token server-side only.
  */
 exports.exchangeGoogleAuthCode = onCall(
-  { secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI] },
+  { region: REGION, secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI] },
   async (request) => {
     await requireAdmin(request);
 
@@ -144,7 +159,7 @@ exports.exchangeGoogleAuthCode = onCall(
  * stored refresh token and flips the client-visible status flag off.
  * Does not attempt to cancel already-created calendar events.
  */
-exports.disconnectGoogleCalendar = onCall(async (request) => {
+exports.disconnectGoogleCalendar = onCall({ region: REGION }, async (request) => {
   await requireAdmin(request);
 
   const { eventId } = request.data || {};
@@ -170,7 +185,7 @@ exports.disconnectGoogleCalendar = onCall(async (request) => {
  * Does not attempt to cancel any calendar invites already sent for
  * bookings on this event.
  */
-exports.deleteEvent = onCall(async (request) => {
+exports.deleteEvent = onCall({ region: REGION }, async (request) => {
   await requireAdmin(request);
 
   const { eventId } = request.data || {};
@@ -203,7 +218,7 @@ exports.deleteEvent = onCall(async (request) => {
  * admin before writing it, since a direct client-side Firestore write
  * would have no way to check that.
  */
-exports.adminUpdateEvent = onCall(async (request) => {
+exports.adminUpdateEvent = onCall({ region: REGION }, async (request) => {
   await requireAdmin(request);
 
   const { eventId, config, slots, roster } = request.data || {};

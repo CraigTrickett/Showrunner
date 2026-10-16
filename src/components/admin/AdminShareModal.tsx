@@ -4,6 +4,8 @@ import type { EventConfig } from '@/types';
 import { toast } from '@/components/common/Toast';
 import { cn } from '@/lib/utils';
 import { useModalA11y } from '@/lib/hooks';
+import { buildAppUrl, getAppAddress } from '@/lib/appAddress';
+import { PublicAddressForm } from '@/components/common/PublicAddressForm';
 
 interface AdminShareModalProps {
   isOpen: boolean;
@@ -20,13 +22,13 @@ export const AdminShareModal: React.FC<AdminShareModalProps> = ({
   const [copiedPublic, setCopiedPublic] = useState(false);
   const [showQrCode, setShowQrCode] = useState(false);
   const modalRef = useModalA11y(isOpen, onClose);
+  const [, setAddressVersion] = useState(0); // re-draws the links once the published address has been given
 
   if (!isOpen) return null;
 
-  const origin = window.location.origin;
-  const path = window.location.pathname;
-  const adminUrl = `${origin}${path}#/admin/${config.adminKey}`;
-  const publicUrl = `${origin}${path}#/event/${config.publicKey}`;
+  const adminUrl = buildAppUrl(`#/admin/${config.adminKey}`);
+  const publicUrl = buildAppUrl(`#/event/${config.publicKey}`);
+  const onPrivatePreview = getAppAddress().private;
 
   const handleCopyAdmin = () => {
     navigator.clipboard.writeText(adminUrl);
@@ -78,6 +80,8 @@ export const AdminShareModal: React.FC<AdminShareModalProps> = ({
           </button>
         </div>
 
+        {onPrivatePreview && <PublicAddressForm onSaved={() => setAddressVersion((v) => v + 1)} />}
+
         {/* Section 1: Public Staff Shift Picker Link */}
         <div className="bg-[#f8f9fa] border border-[#d8dce0] rounded p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -96,6 +100,7 @@ export const AdminShareModal: React.FC<AdminShareModalProps> = ({
             <input
               type="text"
               readOnly
+              aria-label="Public staff signup link"
               value={publicUrl}
               className="flex-1 bg-white border border-[#d8dce0] text-[#252a2e] text-xs font-mono px-3 py-2 rounded focus:outline-hidden focus:ring-2 focus:ring-[#0063a3]/25 focus:border-[#0063a3] select-all"
             />
@@ -233,6 +238,7 @@ export const AdminShareModal: React.FC<AdminShareModalProps> = ({
             <input
               type="text"
               readOnly
+              aria-label="Admin link"
               value={adminUrl}
               className="flex-1 bg-white border border-[#b9dcf0] text-[#252a2e] text-xs font-mono px-3 py-2 rounded focus:outline-hidden focus:ring-2 focus:ring-[#0063a3]/30 select-all"
             />

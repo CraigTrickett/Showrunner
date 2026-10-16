@@ -22,8 +22,12 @@ import {
   signOut,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
   type Auth,
 } from 'firebase/auth';
+import { describeResetError } from './authAction';
+import { getAppAddress } from './appAddress';
 import type { EventConfig, ShiftBooking, StoredEventData, TimeSlot, StaffMember, KeyStakeholder, KeynoteSession } from '@/types';
 import { parseTimeToMinutes, updateSlotDerivedState } from './matrix';
 
@@ -115,13 +119,19 @@ function getDb(): Firestore | null {
   return firestoreDb;
 }
 
+/**
+ * Where the callable Cloud Functions run, if not the default (us-central1). Must be the region they
+ * were deployed to. See FIREBASE_SETUP.md.
+ */
+const FUNCTIONS_REGION = (env.VITE_FIREBASE_FUNCTIONS_REGION || '').trim();
+
 function getFunctionsClient(): Functions | null {
   if (!isFirebaseConfigured) return null;
   if (!firebaseApp && !getDb()) return null; // ensures firebaseApp is initialized
 
   if (!functionsClient && firebaseApp) {
     try {
-      functionsClient = getFunctions(firebaseApp);
+      functionsClient = FUNCTIONS_REGION ? getFunctions(firebaseApp, FUNCTIONS_REGION) : getFunctions(firebaseApp);
     } catch (err) {
       console.warn('[Firebase] Failed to initialize Functions client:', err);
       return null;
@@ -347,6 +357,38 @@ async function callAdminFunction<T>(name: string, payload?: Record<string, unkno
 export const listAdminUsers = () => callAdminFunction<AdminUserList>('listAdminUsers');
 export const grantAdminUser = (email: string) =>
   callAdminFunction<{ email: string; alreadyAdmin: boolean; accountCreated: boolean }>('grantAdminUser', { email });
+/**
+ * A link for an admin to set their password on Showrunner's own page, built for the address the app is
+ * running at, so it keeps working if the app moves. Whoever holds the link can set that account's password.
+ */
+export const createAdminInvite = (email: string) =>
+  callAdminFunction<{ email: string; link: string; accountCreated: boolean }>('createAdminInvite', { email, origin: getAppAddress().origin });
+
+export type ResetCodeResult = { ok: true; email: string } | { ok: false; error: string };
+
+/** Checks the code in a password link, and says whose account it is for. Nothing is changed. */
+export async function verifyResetCode(code: string): Promise<ResetCodeResult> {
+  const auth = getAuthClient();
+  if (!auth) return { ok: false, error: 'Sign-in is not available in this deployment.' };
+  try {
+    return { ok: true, email: await verifyPasswordResetCode(auth, code) };
+  } catch (err) {
+    return { ok: false, error: describeResetError((err as { code?: string }).code || '') };
+  }
+}
+
+/** Sets the password the link is for. The code works once. */
+export async function completePasswordReset(code: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = getAuthClient();
+  if (!auth) return { ok: false, error: 'Sign-in is not available in this deployment.' };
+  try {
+    await confirmPasswordReset(auth, code, password);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: describeResetError((err as { code?: string }).code || '') };
+  }
+}
+
 export const revokeAdminUser = (email: string) => callAdminFunction<{ email: string }>('revokeAdminUser', { email });
 
 /**

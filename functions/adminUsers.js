@@ -104,7 +104,67 @@ function createAdminUserService({ db, auth, owners = OWNER_EMAILS, now = () => n
     return { email };
   }
 
-  return { isAdmin, list, grant, revoke };
+  /**
+   * A one-time link for an admin to set their password on Showrunner's own page. Firebase makes the code
+   * (the same kind its own reset email carries) and the link is built to the app's address, so it opens
+   * Showrunner, not the project's default page, which is shared with other apps.
+   *
+   * The link is a credential: whoever holds it can set that account's password. It is returned only to
+   * a signed-in admin, never logged, and the person it is for is who the admin should pass it to.
+   */
+  async function createInvite(rawEmail, rawOrigin) {
+    const email = normaliseEmail(rawEmail);
+    if (!isValidEmail(email)) throw new ServiceError('invalid-argument', 'Enter a valid email address.');
+    const origin = normaliseOrigin(rawOrigin);
+    if (!origin) throw new ServiceError('invalid-argument', 'The app address is not valid.');
+    if (!(await isAdmin(email))) {
+      throw new ServiceError('failed-precondition', 'That person is not an admin yet. Grant access first.');
+    }
+
+    let accountCreated = false;
+    try {
+      await auth.getUserByEmail(email);
+    } catch (err) {
+      if (err && err.code === 'auth/user-not-found') {
+        await auth.createUser({ email, emailVerified: false });
+        accountCreated = true;
+      } else {
+        throw err;
+      }
+    }
+
+    const generated = await auth.generatePasswordResetLink(email);
+    let code = null;
+    try {
+      code = new URL(generated).searchParams.get('oobCode');
+    } catch (err) {
+      /* handled below */
+    }
+    if (!code) throw new ServiceError('internal', 'Could not create the link. Please try again.');
+
+    const link = `${origin}/?mode=resetPassword&oobCode=${encodeURIComponent(code)}&invited=1`;
+    return { email, link, accountCreated };
+  }
+
+  return { isAdmin, list, grant, revoke, createInvite };
 }
 
-module.exports = { createAdminUserService, ServiceError, normaliseEmail, isValidEmail, OWNER_EMAILS, ADMIN_USERS_COLLECTION };
+/**
+ * The address of the app a link should open: https, or http on this machine for development. The origin
+ * only, with no path, query or trailing slash. Anything else is refused, so a link can never point
+ * somewhere unintended.
+ */
+function normaliseOrigin(value) {
+  let url;
+  try {
+    url = new URL(String(value || '').trim());
+  } catch (err) {
+    return null;
+  }
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null;
+  if (url.username || url.password) return null;
+  return url.origin;
+}
+
+module.exports = { createAdminUserService, ServiceError, normaliseEmail, normaliseOrigin, isValidEmail, OWNER_EMAILS, ADMIN_USERS_COLLECTION };

@@ -17,6 +17,7 @@ import type { EventConfig, EventMetrics, StaffMember, TimeSlot } from '@/types';
 import { cn, getTimezoneOptions, roundTargetHoursForDisplay } from '@/lib/utils';
 import { downloadScheduleCsv } from '@/lib/csv';
 import { toast } from '@/components/common/Toast';
+import { buildAppUrl } from '@/lib/appAddress';
 
 interface CoverageStatsProps {
   config: EventConfig;
@@ -57,7 +58,7 @@ export const CoverageStats: React.FC<CoverageStatsProps> = ({
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (percent / 100) * circumference;
 
-  const publicUrl = `${window.location.origin}${window.location.pathname}#/event/${config.publicKey}`;
+  const publicUrl = buildAppUrl(`#/event/${config.publicKey}`);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(publicUrl);

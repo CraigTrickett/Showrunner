@@ -119,6 +119,11 @@ with the rules:
 firebase deploy --only functions,firestore:rules
 ```
 
+The functions run in one region, set by `FUNCTIONS_REGION` in `functions/.env` (default
+`us-central1`). The app must be told the same one with `VITE_FIREBASE_FUNCTIONS_REGION`, or it will not
+find them. The user manager's three functions can be deployed on their own from Cloud Shell, which is
+the way to do it for an app hosted in Google AI Studio: see `docs/user-manager-setup.md`.
+
 The functions also keep the staff-link lookup (`publicLinks`) in step: saving an event
 adds its entry, and deleting an event removes the entry and the event's module data.
 
