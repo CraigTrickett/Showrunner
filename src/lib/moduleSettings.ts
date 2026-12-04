@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import { ADMIN_MODULES } from '@/data/adminModules';
 import type { AdminModuleItem } from '@/types/adminHub';
 import { useModuleData } from './useModuleData';
@@ -45,4 +45,16 @@ export function useModuleSettings(eventId: string) {
   const notRequired = useMemo(() => new Set(data.notRequired), [data]);
   const setModuleRequired = useCallback((moduleId: string, required: boolean) => commit((prev) => withModuleRequired(prev, moduleId, required)), [commit]);
   return { settings: data, notRequired, setModuleRequired, saveState };
+}
+
+/**
+ * One copy of an event's settings, shared by everything on screen: the navigation panel and the overview's
+ * "Modules for this event" panel must agree the moment a box is ticked. The event's frame provides it.
+ */
+export const ModuleSettingsContext = createContext<ReturnType<typeof useModuleSettings> | null>(null);
+
+export function useEventModuleSettings() {
+  const value = useContext(ModuleSettingsContext);
+  if (!value) throw new Error('useEventModuleSettings must be used inside an event frame.');
+  return value;
 }

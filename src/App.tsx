@@ -95,7 +95,7 @@ export default function App() {
         {needsAdmin && authReady && adminEmail && (
           <>
             {/* Showrunner opens on the list of events. An event's own address goes straight to its Overview. */}
-            {route.name === 'home' && <EventsPage />}
+            {(route.name === 'home' || route.name === 'events') && <EventsPage />}
             {route.name === 'hub' && <GoToOverview eventId={route.eventId} />}
             {route.name === 'module' && <ModulePage eventId={route.eventId} moduleId={route.moduleId} />}
             {route.name === 'users' && (
@@ -103,7 +103,6 @@ export default function App() {
                 <UserManagerPage currentEmail={adminEmail} />
               </EventsFrame>
             )}
-            {route.name === 'events' && <EventsPage />}
             {route.name === 'new' && (
               <EventsFrame view="new" title="New event">
                 <CreateEventWizard

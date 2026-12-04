@@ -43,7 +43,7 @@ describe('pages have no accessibility violations', () => {
     await screen.findByRole('heading', { name: 'Admin Sign In' });
     await expectClean('sign in');
   });
-  for (const [hash, title, label] of [['#/hub/a', 'Alpha Summit', 'menu'], ['#/events', 'Events', 'events'], ['#/new', 'Create Expo Schedule', 'create event'], ['#/users', 'User manager', 'user manager'], ['#/unknown', 'Page not found', 'not found']] as const) {
+  for (const [hash, title, label] of [['#/events', 'Events', 'events'], ['#/hub/a/overview', 'Overview', 'overview'], ['#/new', 'Create Expo Schedule', 'create event'], ['#/users', 'User manager', 'user manager'], ['#/unknown', 'Page not found', 'not found']] as const) {
     it(label, async () => {
       await open(hash, title);
       await expectClean(label);
@@ -84,7 +84,7 @@ describe('areas with data in them', () => {
     await expectClean('schedule agenda');
     await u.click(screen.getByRole('button', { name: /^Waiting, internal/ }));
     await expectClean('schedule agenda with editor');
-    for (const tab of [/^Sessions/, /Rooms & layouts/, /Day structure/]) {
+    for (const tab of [/^Sessions/, /^Rooms/, /^Days/]) {
       await u.click(screen.getByRole('tab', { name: tab }));
       await expectClean(`schedule ${tab}`);
     }

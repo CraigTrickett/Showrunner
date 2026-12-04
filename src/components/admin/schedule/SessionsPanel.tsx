@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { ChevronRight, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type { KeyStakeholder } from '@/types';
 import type { ScheduleData, ScheduleSession, SessionOrigin } from '@/types/schedule';
 import type { StakeholderRef } from '@/types/stakeholderRef';
@@ -7,15 +7,101 @@ import { allTags, getSpace, isScheduled, listSpaces, sessionEnd, sessionLabel } 
 import type { SessionInput } from '@/lib/schedule';
 import { formatDate } from '@/lib/utils';
 import { formFieldClass } from '@/components/common/StakeholderSelect';
+import { ListBody, rowClass } from '@/components/layout/SplitPane';
 import { OriginPicker } from './OriginPicker';
 import { ORIGIN_STYLE } from './originStyle';
 import { SpeakerPicker } from './SpeakerPicker';
 import { TagInput } from './TagInput';
 
+interface SessionListProps {
+  data: ScheduleData;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
+
+/** The left pane's sessions: a search box, a filter, and the sessions grouped by day. */
+export const SessionList: React.FC<SessionListProps> = ({ data, selectedId, onSelect }) => {
+  const uid = useId();
+  const [query, setQuery] = useState('');
+  const [onlyUnplaced, setOnlyUnplaced] = useState(false);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return data.sessions
+      .filter((s) => !onlyUnplaced || !isScheduled(s))
+      .filter((s) => !q || `${s.title} ${s.speakers.map((x) => x.name).join(' ')}`.toLowerCase().includes(q))
+      .sort((a, b) => `${a.date ?? '9999'} ${a.startTime ?? ''} ${a.title}`.localeCompare(`${b.date ?? '9999'} ${b.startTime ?? ''} ${b.title}`));
+  }, [data.sessions, query, onlyUnplaced]);
+
+  const groups = useMemo(() => {
+    const out: { key: string; label: string; items: ScheduleSession[] }[] = [];
+    for (const s of shown) {
+      const key = isScheduled(s) ? (s.date as string) : '';
+      let g = out[out.length - 1];
+      if (!g || g.key !== key) {
+        g = { key, label: key ? formatDate(key) : 'Not on the agenda', items: [] };
+        out.push(g);
+      }
+      g.items.push(s);
+    }
+    return out;
+  }, [shown]);
+
+  return (
+    <>
+      <div className="shrink-0 space-y-1.5 px-3 pb-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5b6770]" aria-hidden="true" />
+          <label htmlFor={`${uid}-q`} className="sr-only">Search sessions</label>
+          <input id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title or speaker" className={`${formFieldClass} rounded-lg pl-8`} />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#46535e]">
+            <input type="checkbox" checked={onlyUnplaced} onChange={(e) => setOnlyUnplaced(e.target.checked)} className="accent-[#0063a3]" />
+            Only sessions not on the agenda
+          </label>
+          <span className="shrink-0 text-[11px] text-[#5b6770]">{shown.length} of {data.sessions.length}</span>
+        </div>
+      </div>
+      <ListBody>
+        {shown.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-[#c5ccd3] bg-white px-3 py-8 text-center text-[11px] text-[#5b6770]">
+            {data.sessions.length === 0 ? 'No sessions yet. Add the first one in the Sessions tab.' : 'No sessions match.'}
+          </p>
+        ) : (
+          groups.map((g) => (
+            <div key={g.key || 'none'} role="group" aria-label={g.label}>
+              <div className="px-2.5 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-[#46535e]">{g.label}</div>
+              {g.items.map((s) => {
+                const on = selectedId === s.id;
+                const space = getSpace(data, s.spaceId);
+                return (
+                  <button key={s.id} type="button" onClick={() => onSelect(s.id)} aria-pressed={on} aria-label={`Edit ${s.title}`} className={rowClass(on)}>
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full border" style={{ background: ORIGIN_STYLE[s.origin].bg, borderColor: on ? '#ffffff' : ORIGIN_STYLE[s.origin].border }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold">{sessionLabel(s)}</span>
+                      <span className={`block truncate text-[11px] ${on ? 'text-white/85' : 'text-[#5b6770]'}`}>
+                        {isScheduled(s) ? `${s.startTime}\u2013${sessionEnd(s)}` : `${s.durationMinutes} min`}
+                        {space ? ` \u00b7 ${space.name}` : ''}
+                        {s.fixed ? ' \u00b7 Fixed' : ''}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </ListBody>
+    </>
+  );
+};
+
 interface SessionsPanelProps {
   data: ScheduleData;
   stakeholders: KeyStakeholder[];
-  selectedId: string | null;
+  selected: ScheduleSession | null;
+  /** Called with a new session's id, or null to go back to the "new session" form. */
   onSelect: (id: string | null) => void;
   /** Returns the new session's id, or null if it was refused. */
   onAdd: (input: SessionInput) => string | null;
@@ -24,7 +110,8 @@ interface SessionsPanelProps {
   renderEditor: (session: ScheduleSession) => React.ReactNode;
 }
 
-export const SessionsPanel: React.FC<SessionsPanelProps> = ({ data, stakeholders, selectedId, onSelect, onAdd, onManageStakeholders, renderEditor }) => {
+/** The detail pane of the Sessions tab: the chosen session's editor, or the form for a new one. */
+export const SessionsPanel: React.FC<SessionsPanelProps> = ({ data, stakeholders, selected, onSelect, onAdd, onManageStakeholders, renderEditor }) => {
   const uid = useId();
   const spaces = listSpaces(data);
   const [code, setCode] = useState('');
@@ -37,8 +124,6 @@ export const SessionsPanel: React.FC<SessionsPanelProps> = ({ data, stakeholders
   const [speakers, setSpeakers] = useState<StakeholderRef[]>([]);
   const [length, setLength] = useState(45);
   const [spaceId, setSpaceId] = useState('');
-  const [query, setQuery] = useState('');
-  const [onlyUnplaced, setOnlyUnplaced] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,17 +140,25 @@ export const SessionsPanel: React.FC<SessionsPanelProps> = ({ data, stakeholders
     }
   };
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return data.sessions
-      .filter((s) => !onlyUnplaced || !isScheduled(s))
-      .filter((s) => !q || `${s.title} ${s.speakers.map((x) => x.name).join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => `${a.date ?? '9999'} ${a.startTime ?? ''} ${a.title}`.localeCompare(`${b.date ?? '9999'} ${b.startTime ?? ''} ${b.title}`));
-  }, [data.sessions, query, onlyUnplaced]);
+  if (selected) {
+    return (
+      <div className="space-y-4 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate text-sm font-bold text-[#252a2e]">Editing: {selected.title}</h2>
+          <button type="button" onClick={() => onSelect(null)} className="focus-ring flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#0063a3] hover:bg-[#e5f2f8]">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            New session
+          </button>
+        </div>
+        {renderEditor(selected)}
+        <WhereItSits data={data} session={selected} />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={submit} aria-label="Add a session" className="space-y-3 rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
+    <div className="space-y-4 p-4">
+      <form onSubmit={submit} aria-label="Add a session" className="space-y-3 rounded-xl border border-[#e1e5ea] bg-white p-4">
         <h2 className="text-xs font-bold uppercase tracking-wider text-[#252a2e]">New session</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
@@ -128,64 +221,31 @@ export const SessionsPanel: React.FC<SessionsPanelProps> = ({ data, stakeholders
           </button>
         </div>
       </form>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-64">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5b6770]" aria-hidden="true" />
-          <label htmlFor={`${uid}-q`} className="sr-only">Search sessions</label>
-          <input id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title or speaker" className={`${formFieldClass} pl-7`} />
-        </div>
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[#46535e]">
-          <input type="checkbox" checked={onlyUnplaced} onChange={(e) => setOnlyUnplaced(e.target.checked)} className="accent-[#0063a3]" />
-          Only sessions not on the agenda
-        </label>
-        <span className="text-[11px] text-[#5b6770]">{shown.length} of {data.sessions.length}</span>
-      </div>
-
-      {shown.length === 0 ? (
-        <p className="rounded border border-dashed border-[#c5ccd3] bg-white px-3 py-8 text-center text-[11px] text-[#5b6770]">
-          {data.sessions.length === 0 ? 'No sessions yet. Add the first one above.' : 'No sessions match.'}
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {shown.map((s) => {
-            const open = selectedId === s.id;
-            const space = getSpace(data, s.spaceId);
-            return (
-              <li key={s.id} className="rounded border border-[#d8dce0] bg-white shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => onSelect(open ? null : s.id)}
-                  aria-expanded={open}
-                  aria-label={`${open ? 'Close' : 'Edit'} ${s.title}`}
-                  className="focus-ring flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left"
-                >
-                  <ChevronRight className={`h-4 w-4 shrink-0 text-[#5b6770] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-bold text-[#252a2e]">{sessionLabel(s)}</span>
-                      <span className="rounded border px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: ORIGIN_STYLE[s.origin].bg, borderColor: ORIGIN_STYLE[s.origin].border, color: ORIGIN_STYLE[s.origin].text }}>
-                        {ORIGIN_STYLE[s.origin].label}
-                      </span>
-                      {s.fixed && <span className="rounded border border-dashed border-[#b8860b] bg-[#fff6cf] px-1.5 py-0.5 text-[11px] font-semibold text-[#4d3800]">Fixed</span>}
-                      {s.tags.map((t) => (
-                        <span key={t} className="rounded border border-[#d8dce0] bg-[#f1f3f6] px-1.5 py-0.5 text-[11px] font-semibold text-[#46535e]">{t}</span>
-                      ))}
-                    </span>
-                    <span className="block truncate text-[11px] text-[#5b6770]">
-                      {isScheduled(s) ? `${formatDate(s.date as string)}, ${s.startTime}\u2013${sessionEnd(s)}` : 'Not on the agenda'}
-                      {space ? ` \u00b7 ${space.name}` : ''}
-                      {s.speakers.length > 0 || s.guests ? ` \u00b7 ${[...s.speakers.map((x) => x.name), ...(s.guests ? [s.guests] : [])].join(', ')}` : ' \u00b7 No stakeholder yet'}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#5b6770]">{s.durationMinutes} min</span>
-                </button>
-                {open && <div className="border-t border-[#e7eaef] bg-[#f8f9fa] p-3">{renderEditor(s)}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </div>
+  );
+};
+
+/** A small agenda strip: the other sessions on the same day, in time order, with this one marked. */
+const WhereItSits: React.FC<{ data: ScheduleData; session: ScheduleSession }> = ({ data, session }) => {
+  if (!isScheduled(session)) return <p className="text-[11px] text-[#5b6770]">This session is not on the agenda yet. Place it from the Agenda tab or the editor above.</p>;
+  const sameDay = data.sessions
+    .filter((s) => isScheduled(s) && s.date === session.date)
+    .sort((a, b) => `${a.startTime}`.localeCompare(`${b.startTime}`) || a.title.localeCompare(b.title));
+  return (
+    <section aria-label="Where it sits" className="space-y-1.5">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-[#252a2e]">Where it sits &middot; {formatDate(session.date as string)}</h3>
+      <ul className="space-y-1">
+        {sameDay.map((s) => {
+          const on = s.id === session.id;
+          return (
+            <li key={s.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${on ? 'border-[#0063a3] bg-[#e5f2f8] font-semibold text-[#004f83]' : 'border-[#e1e5ea] bg-white text-[#46535e]'}`}>
+              <span className="w-24 shrink-0 font-mono tabular-nums">{s.startTime}&ndash;{sessionEnd(s)}</span>
+              <span className="min-w-0 flex-1 truncate">{s.title}</span>
+              <span className="shrink-0 text-[11px]">{getSpace(data, s.spaceId)?.name ?? ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 };

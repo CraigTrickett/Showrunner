@@ -337,9 +337,9 @@ export const AgendaPanel: React.FC<AgendaPanelProps> = ({
         </ul>
       </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row">
+      <div className="flex flex-col gap-4 2xl:flex-row">
         {/* Tray: the board's "Not on schedule" */}
-        <aside aria-label="Sessions not on the agenda" className="w-full shrink-0 space-y-3 lg:w-64">
+        <aside aria-label="Sessions not on the agenda" className="w-full shrink-0 space-y-3 2xl:w-64">
           <form onSubmit={submitQuick} aria-label="Add a session" className="space-y-2 rounded border border-[#d8dce0] bg-white p-3 shadow-2xs">
             <label htmlFor="quick-title" className="block text-[11px] font-semibold text-[#252a2e]">New session</label>
             <input id="quick-title" type="text" value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)} placeholder="Title" className={formFieldClass} />

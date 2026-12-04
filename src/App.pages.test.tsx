@@ -9,8 +9,7 @@ vi.mock('@/lib/firebase', async (orig) => (await import('@/test/harness')).fireb
 import App from '@/App';
 import { toast } from '@/components/common/Toast';
 import { ADMIN_MODULES } from '@/data/adminModules';
-import { LAST_EVENT_KEY } from '@/lib/events';
-import { card, fb, makeEvent, OWNER, resetDom } from '@/test/harness';
+import { fb, makeEvent, resetDom } from '@/test/harness';
 
 const A = makeEvent('a', 'Alpha Summit', { updatedAt: '2099-05-01T00:00:00.000Z' });
 const B = makeEvent('b', 'Beta Summit');
@@ -28,77 +27,108 @@ const open = async (hash: string) => {
 };
 const header = () => screen.getByRole('banner');
 
+const nav = () => screen.getByLabelText('Navigation');
+const navLink = (title: string) => within(nav()).getByRole('link', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+
 describe('opening the app', () => {
-  it('lands on the menu for the newest event, as a page', async () => {
+  it('opens on All Events, as a page, with no menu in between', async () => {
     await open('');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
-    expect(window.location.hash).toBe('#/hub/a');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByRole('link', { name: 'Open Alpha Summit' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open Beta Summit' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens on the event used last, and falls back to the newest when it has gone', async () => {
-    localStorage.setItem(LAST_EVENT_KEY, 'b');
+  it('picking an event opens its Overview', async () => {
+    const u = userEvent.setup();
     await open('');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Beta Summit' })).toBeTruthy();
-    cleanup();
-    localStorage.setItem(LAST_EVENT_KEY, 'gone');
-    await open('');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
+    await u.click(await screen.findByRole('link', { name: 'Open Beta Summit' }));
+    expect(window.location.hash).toBe('#/hub/b/overview');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+  });
+
+  it('an event\'s bare address goes to its Overview', async () => {
+    await open('#/hub/a');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/hub/a/overview');
   });
 
   it('is not the create-event page: that is at #/new, behind a New event button', async () => {
     await open('');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
+    await screen.findByRole('heading', { level: 1, name: 'Events' });
     expect(screen.queryByText('Create Expo Schedule')).toBeNull();
-    expect(screen.getByRole('link', { name: /New event/ }).getAttribute('href')).toBe('#/new');
+    for (const l of screen.getAllByRole('link', { name: /New event/ })) expect(l.getAttribute('href')).toBe('#/new');
     cleanup();
     await open('#/new');
     expect(await screen.findByRole('heading', { level: 1, name: 'Create Expo Schedule' })).toBeTruthy();
   });
+
+  it('filters events into Upcoming and Past from the navigation panel', async () => {
+    const u = userEvent.setup();
+    fb.events = [A, makeEvent('old', 'Old Expo', { startDate: '2001-01-01', endDate: '2001-01-02' })];
+    await open('');
+    await screen.findByRole('link', { name: 'Open Old Expo' });
+    await screen.findByRole('link', { name: 'Open Alpha Summit' });
+    await u.click(within(nav()).getByRole('link', { name: /^Upcoming/ }));
+    expect(screen.queryByRole('link', { name: 'Open Old Expo' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open Alpha Summit' })).toBeTruthy();
+    await u.click(within(nav()).getByRole('link', { name: /^Past/ }));
+    expect(screen.getByRole('link', { name: 'Open Old Expo' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open Alpha Summit' })).toBeNull();
+  });
 });
 
 describe('every area is a page of its own', () => {
-  it('each card is a link to #/hub/<event>/<area>, except Expo Booths and User Manager', async () => {
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    for (const m of ADMIN_MODULES.filter((x) => x.id !== 'expo-booths')) expect(card(m.title).getAttribute('href')).toBe(`#/hub/a/${m.id}`);
-    expect(card('Expo Booths').getAttribute('href')).toBe('#/admin/adm_a');
-    expect(card('User Manager').getAttribute('href')).toBe('#/users');
+  it('the navigation links every area at #/hub/<event>/<area>, except Expo Booths', async () => {
+    await open('#/hub/a/overview');
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    for (const m of ADMIN_MODULES.filter((x) => x.id !== 'expo-booths')) expect(navLink(m.title).getAttribute('href')).toBe(`#/hub/a/${m.id}`);
+    expect(navLink('Expo Booths').getAttribute('href')).toBe('#/admin/adm_a');
+    expect(navLink('Overview').getAttribute('aria-current')).toBe('page');
   });
 
-  it('opening one changes the address and shows a page, not a dialog; Back returns to the menu', async () => {
+  it('groups the areas under their categories', async () => {
+    await open('#/hub/a/overview');
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    for (const g of ['Operations', 'Programming', 'Commercial', 'Logistics']) expect(within(nav()).getByRole('group', { name: g })).toBeTruthy();
+    expect(within(within(nav()).getByRole('group', { name: 'Commercial' })).getByRole('link', { name: /^Budget/ })).toBeTruthy();
+  });
+
+  it('opening one changes the address and shows a page, not a dialog; All events returns to the list', async () => {
     const u = userEvent.setup();
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    await u.click(card('Budget'));
+    await open('#/hub/a/overview');
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await u.click(navLink('Budget'));
     expect(window.location.hash).toBe('#/hub/a/budget');
     expect(await screen.findByRole('heading', { level: 1, name: 'Budget' })).toBeTruthy();
+    expect(navLink('Budget').getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
-    await u.click(screen.getByRole('button', { name: 'Back to menu' }));
-    expect(window.location.hash).toBe('#/hub/a');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to menu' })).toBeNull();
+    await u.click(within(nav()).getByRole('link', { name: /All events/ }));
+    expect(window.location.hash).toBe('#/events');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
   });
 
-  it('the browser back button works between the menu and an area', async () => {
+  it('the browser back button works between areas', async () => {
     const u = userEvent.setup();
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    await u.click(card('Resources'));
+    await open('#/hub/a/overview');
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await u.click(navLink('Resources'));
     await screen.findByRole('heading', { level: 1, name: 'Resources' });
     window.history.back();
-    await waitFor(() => expect(window.location.hash).toBe('#/hub/a'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe('#/hub/a/overview'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
   });
 
-  it('every area can be opened directly from its address, and has a heading and a way back', async () => {
+  it('every area can be opened directly from its address, and has a heading and the navigation', async () => {
     for (const m of ADMIN_MODULES.filter((x) => x.id !== 'expo-booths')) {
       await open(`#/hub/a/${m.id}`);
       // Each page's code loads the first time it is opened, which is slower under test than in a browser.
       const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 15000 });
       expect(h1.textContent, m.id).toContain(m.id === 'keynote-general-session' ? 'Keynote' : m.title.split(' ')[0]);
       expect(screen.queryByRole('dialog'), m.id).toBeNull();
-      expect(screen.getAllByRole('button', { name: 'Back to menu' }).length, m.id).toBeGreaterThan(0);
+      expect(navLink(m.title).getAttribute('aria-current'), m.id).toBe('page');
       cleanup();
     }
   }, 120000);
@@ -116,41 +146,41 @@ describe('every area is a page of its own', () => {
     expect(await screen.findByText(/event could not be found/)).toBeTruthy();
   });
 
-  it('User Manager is a page of its own, with a way back', async () => {
+  it('User Manager is a page of its own, reached from the navigation panel', async () => {
     const u = userEvent.setup();
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    await u.click(card('User Manager'));
+    await open('#/events');
+    await screen.findByRole('heading', { level: 1, name: 'Events' });
+    await u.click(within(nav()).getByRole('link', { name: 'User Manager' }));
     expect(window.location.hash).toBe('#/users');
     expect(await screen.findByRole('heading', { level: 1, name: 'User manager' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to menu' }).getAttribute('href')).toBe('#/');
+    expect(within(nav()).getByRole('link', { name: /All events/ }).getAttribute('href')).toBe('#/events');
   });
 });
 
-describe('the header', () => {
-  it('has a burger to the left of Showrunner, and no "Menu" text', async () => {
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    const burger = within(header()).getByRole('link', { name: 'Menu' });
-    const brand = within(header()).getByRole('link', { name: 'Showrunner' });
-    expect(burger.getAttribute('href')).toBe('#/');
-    expect(burger.textContent).toBe('');
-    expect(burger.querySelector('svg')).toBeTruthy();
-    expect(burger.compareDocumentPosition(brand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(header()).queryByText('Menu')).toBeNull();
-    expect(burger.getAttribute('aria-current')).toBe('page');
-  });
-
-  it('shows Admin and Staff only on the expo floor', async () => {
-    for (const hash of ['#/hub/a', '#/hub/a/budget', '#/events', '#/users', '#/new']) {
+describe('the shell and the header', () => {
+  it('every admin page sits in the shell, with no navy header', async () => {
+    for (const hash of ['#/', '#/hub/a/overview', '#/hub/a/budget', '#/events', '#/users', '#/new']) {
       await open(hash);
-      await screen.findByRole('banner');
-      await waitFor(() => expect(within(header()).getByRole('link', { name: 'Menu' })).toBeTruthy());
-      expect(within(header()).queryByRole('link', { name: 'Admin' }), hash).toBeNull();
-      expect(within(header()).queryByRole('link', { name: 'Staff' }), hash).toBeNull();
+      await waitFor(() => expect(screen.getByLabelText('Navigation'), hash).toBeTruthy());
+      expect(screen.queryByRole('banner'), hash).toBeNull();
       cleanup();
     }
+  });
+
+  it('on a narrow screen the navigation opens from a button in the toolbar', async () => {
+    const u = userEvent.setup();
+    await open('#/events');
+    await screen.findByRole('heading', { level: 1, name: 'Events' });
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await u.click(toggle);
+    expect(screen.getByRole('button', { name: 'Close navigation' }).getAttribute('aria-expanded')).toBe('true');
+    await u.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
+  });
+
+  it('shows Admin and Staff on the expo floor only', async () => {
     await open('#/admin/adm_a');
     expect(await within(header()).findByRole('link', { name: 'Admin' })).toBeTruthy();
     expect(within(header()).getByRole('link', { name: 'Staff' }).getAttribute('href')).toBe('#/event/pub_a');
@@ -169,18 +199,18 @@ describe('the header', () => {
     expect(within(header()).queryByRole('link', { name: /Events/ })).toBeNull();
   });
 
-  it('keeps Events, and marks the current page', async () => {
+  it('marks the current place in the navigation panel', async () => {
     await open('#/events');
     await screen.findByRole('heading', { level: 1, name: 'Events' });
-    expect(within(header()).getByRole('link', { name: /Events/ }).getAttribute('aria-current')).toBe('page');
-    expect(within(header()).getByRole('link', { name: 'Menu' }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav()).getByRole('link', { name: /^All events/ }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav()).getByRole('link', { name: /^Past/ }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('the profile menu no longer holds User manager, only signing out', async () => {
+  it('the profile menu holds only signing out', async () => {
     const u = userEvent.setup();
-    await open('#/hub/a');
-    await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-    await u.click(within(header()).getByRole('button', { name: /Account menu/ }));
+    await open('#/hub/a/overview');
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await u.click(screen.getByRole('button', { name: /Account menu/ }));
     const items = screen.getAllByRole('menuitem').map((i) => i.textContent?.trim());
     expect(items).toEqual(['Log out']);
   });
@@ -205,12 +235,12 @@ describe('not-found and odd addresses', () => {
   it('an unknown address says so rather than silently going home', async () => {
     await open('#/unknown');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to the menu' }).getAttribute('href')).toBe('#/');
+    expect(screen.getByRole('link', { name: 'Go to all events' }).getAttribute('href')).toBe('#/');
   });
 
   it('a query string or trailing slash on a good address still works', async () => {
-    await open('#/hub/a?utm=x');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
+    await open('#/hub/a/overview?utm=x');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
     cleanup();
     await open('#/new/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Create Expo Schedule' })).toBeTruthy();
@@ -221,7 +251,7 @@ describe('not-found and odd addresses', () => {
 
   it('hostile text in the address is shown as text, never run', async () => {
     await open('#/hub/<img src=x onerror=alert(1)>');
-    expect(await screen.findByRole('heading', { name: 'That event could not be found' })).toBeTruthy();
+    expect(await screen.findByText(/event could not be found/)).toBeTruthy();
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });

@@ -23,8 +23,8 @@ const open = async (hash: string, ready: () => Promise<unknown>) => {
 const backdrop = () => document.querySelector('[data-testid="app-backdrop"]');
 
 describe('the shared page background', () => {
-  it('is behind the menu, with its grid and rings, hidden from assistive technology', async () => {
-    await open('#/hub/a', () => screen.findByRole('heading', { level: 1, name: 'Alpha Summit' }));
+  it('is behind All Events, with its grid and rings, hidden from assistive technology', async () => {
+    await open('#/', () => screen.findByRole('heading', { level: 1, name: 'Events' }));
     const b = backdrop()!;
     expect(b).toBeTruthy();
     expect(b.getAttribute('aria-hidden')).toBe('true');
@@ -32,7 +32,7 @@ describe('the shared page background', () => {
     expect(b.querySelector('svg')!.getAttribute('focusable')).toBe('false');
   });
 
-  it('is behind every area page too, not just the menu', async () => {
+  it('is behind every area page too, not just the events list', async () => {
     for (const m of ADMIN_MODULES.filter((x) => x.id !== 'expo-booths')) {
       await open(`#/hub/a/${m.id}`, () => screen.findByRole('heading', { level: 1 }, { timeout: 15000 }));
       expect(backdrop(), m.id).toBeTruthy();
@@ -62,7 +62,7 @@ describe('the shared page background', () => {
   });
 
   it('sits behind the content and never catches a click', async () => {
-    await open('#/hub/a', () => screen.findByRole('heading', { level: 1, name: 'Alpha Summit' }));
+    await open('#/', () => screen.findByRole('heading', { level: 1, name: 'Events' }));
     const root = backdrop()!.parentElement!;
     expect(root.className).toMatch(/\bisolate\b/); // its own stacking context, so the backdrop stays behind the content
     expect(root.className).not.toMatch(/bg-\[#f1f3f6\]/); // otherwise the page colour would cover it

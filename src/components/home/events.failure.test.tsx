@@ -26,17 +26,17 @@ const open = (hash: string) => {
 };
 
 describe('when the events cannot be loaded', () => {
-  it('the menu says so, rather than "No events yet", and offers a retry that works', async () => {
+  it('the first screen says so, rather than "No events found", and offers a retry that works', async () => {
     const u = userEvent.setup();
     fb.fetchError = true;
     open('#/');
-    expect(await screen.findByRole('heading', { name: 'Cannot reach the database' })).toBeTruthy();
-    expect(screen.queryByText('No events yet')).toBeNull();
-    expect(screen.queryByRole('link', { name: /New event/ })).toBeNull(); // no invitation to create a duplicate
+    expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
+    expect(screen.queryByText('No events found.')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Create your first event/ })).toBeNull(); // no invitation to create a duplicate
     fb.fetchError = false;
     fb.events = [makeEvent('a', 'Alpha Summit')];
     await u.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open Alpha Summit' })).toBeTruthy();
   });
 
   it('an event address says the database is unreachable, not that the event was deleted', async () => {
@@ -54,8 +54,8 @@ describe('when the events cannot be loaded', () => {
 
   it('a truly empty database still says there are no events, and offers to create one', async () => {
     open('#/');
-    expect(await screen.findByRole('heading', { name: 'No events yet' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /New event/ }).getAttribute('href')).toBe('#/new');
+    expect(await screen.findByText('No events found.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Create your first event/ }).getAttribute('href')).toBe('#/new');
   });
 
   it('a request that never answers gives up after the time limit, instead of spinning for ever', async () => {
@@ -66,7 +66,7 @@ describe('when the events cannot be loaded', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(EVENTS_TIMEOUT_MS + 100);
     });
-    expect(await screen.findByRole('heading', { name: 'Cannot reach the database' })).toBeTruthy();
+    expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
     expect(document.querySelector('.animate-spin')).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe('when the events cannot be loaded', () => {
     localStorage.setItem('boothduty_events_v1', JSON.stringify({ loc: { config: local, slots: [], roster: [] } }));
     fb.fetchError = true;
     open('#/events');
-    expect(await screen.findByRole('heading', { name: 'Saved Here' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/Could not reach the database. These are the events saved on this device/);
+    expect(await screen.findByRole('link', { name: 'Open Saved Here' })).toBeTruthy();
+    expect(screen.getAllByRole('status').map((n) => n.textContent).join(' ')).toMatch(/Could not reach the database. These are the events saved on this device/);
   });
 });

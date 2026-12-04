@@ -50,7 +50,7 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({ data, stakeholders
   const unallocated = approval ? unallocatedAmount(approval.total, approval.allocations) : 0;
 
   return (
-    <section aria-labelledby="approved-budget-heading" className="space-y-3 rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
+    <section aria-labelledby="approved-budget-heading" className="space-y-3 rounded-xl border border-[#e1e5ea] bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="approved-budget-heading" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#252a2e]">

@@ -12,7 +12,7 @@ import { normaliseTasks, taskStats, TASKS_MODULE_ID } from '@/lib/tasks';
 import { formatDate } from '@/lib/utils';
 import { MODULE_ICONS } from '../moduleIcons';
 import { ModulesForEventPanel } from '../ModulesForEventPanel';
-import { useModuleSettings } from '@/lib/moduleSettings';
+import { useEventModuleSettings } from '@/lib/moduleSettings';
 
 interface OverviewPageProps {
   event: EventConfig;
@@ -43,7 +43,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
   const modalRef = usePageFocus();
   const [filter, setFilter] = useState<ModuleState | 'all'>('all');
   const [panelOpen, setPanelOpen] = useState(false);
-  const moduleSettings = useModuleSettings(event.id);
+  const moduleSettings = useEventModuleSettings();
   const { notRequired } = moduleSettings;
 
   const allRows = useMemo(

@@ -29,76 +29,66 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const menu = async () => {
-  window.location.hash = '#/hub/a';
-  const view = render(<App />);
-  await screen.findByRole('heading', { level: 1, name: 'Alpha Summit' });
-  return view;
-};
 const overview = async () => {
   window.location.hash = '#/hub/a/overview';
   const view = render(<App />);
   await screen.findByRole('heading', { level: 1, name: 'Overview' });
   return view;
 };
-const card = (title: string) => {
-  const found = screen.getAllByRole('link').filter((a) => within(a).queryByText(title, { exact: true }));
-  if (found.length !== 1) throw new Error(`Expected one card titled "${title}", found ${found.length}`);
-  return found[0];
-};
+const nav = () => screen.getByLabelText('Navigation');
+const navLink = (title: string) => within(nav()).getByRole('link', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+const menu = overview;
 const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!.textContent!;
 const markNotRequired = async (u: ReturnType<typeof userEvent.setup>, ...titles: string[]) => {
-  await u.click(screen.getByRole('button', { name: 'Manage modules' }));
+  await u.click(screen.getByRole('button', { name: /Modules for this event/ }));
   for (const t of titles) await u.click(await screen.findByRole('checkbox', { name: new RegExp(`^${t}`) }));
 };
 
-describe('the menu', () => {
-  it('has a Manage modules button, and nothing is marked to begin with', async () => {
+describe('the navigation panel', () => {
+  it('marks nothing as not required to begin with', async () => {
     await menu();
-    expect(screen.getByRole('button', { name: 'Manage modules' })).toBeTruthy();
-    expect(screen.queryByText('Not required')).toBeNull();
+    expect(within(nav()).queryByText('Not required')).toBeNull();
   });
 
-  it('Manage modules opens the panel, with every area ticked, and it can be closed', async () => {
+  it('Modules for this event opens a panel with every area ticked, and it can be closed', async () => {
     const u = userEvent.setup();
     await menu();
-    const button = screen.getByRole('button', { name: 'Manage modules' });
+    const button = screen.getByRole('button', { name: /Modules for this event/ });
     await u.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Uncheck a module to mark it not required. Its data stays available.')).toBeTruthy();
     expect((await screen.findAllByRole('checkbox')).every((b) => (b as HTMLInputElement).checked)).toBe(true);
-    await u.click(screen.getByRole('button', { name: /Modules for this event/ }));
+    await u.click(button);
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('unticking an area puts a red Not required badge on its card, and the card still opens it', async () => {
+  it('unticking an area tags its link Not required, and the link still opens it', async () => {
     const u = userEvent.setup();
     await menu();
     await markNotRequired(u, 'Sponsorship', 'Social Event');
-    const sponsorship = card('Sponsorship');
-    const badge = within(sponsorship).getByText('Not required');
-    expect(badge.className).toContain('text-[#9e1b16]');
-    expect(within(card('Social Event')).getByText('Not required')).toBeTruthy();
-    expect(within(card('Budget')).queryByText('Not required')).toBeNull();
+    const sponsorship = navLink('Sponsorship');
+    expect(within(sponsorship).getByText('Not required')).toBeTruthy();
+    expect(within(navLink('Social Event')).getByText('Not required')).toBeTruthy();
+    expect(within(navLink('Budget')).queryByText('Not required')).toBeNull();
     expect(sponsorship.getAttribute('href')).toBe('#/hub/a/sponsorship'); // its data stays available
   });
 
-  it('Not required wins over Not built yet on a card that is both', async () => {
+  it('Not required wins over Soon on a link that is both', async () => {
     const u = userEvent.setup();
     await menu();
     const unbuilt = ADMIN_MODULES.find((m) => m.status !== 'active' && m.id !== 'overview')!;
-    expect(within(card(unbuilt.title)).getByText('Not built yet')).toBeTruthy();
+    expect(within(navLink(unbuilt.title)).getByText('Soon')).toBeTruthy();
     await markNotRequired(u, unbuilt.title);
-    expect(within(card(unbuilt.title)).getByText('Not required')).toBeTruthy();
-    expect(within(card(unbuilt.title)).queryByText('Not built yet')).toBeNull();
+    expect(within(navLink(unbuilt.title)).getByText('Not required')).toBeTruthy();
+    expect(within(navLink(unbuilt.title)).queryByText('Soon')).toBeNull();
   });
 
-  it('unticking again takes the badge off', async () => {
+  it('unticking again takes the tag off', async () => {
     const u = userEvent.setup();
     await menu();
     await markNotRequired(u, 'Sponsorship');
     await u.click(screen.getByRole('checkbox', { name: /^Sponsorship/ }));
-    expect(within(card('Sponsorship')).queryByText('Not required')).toBeNull();
+    expect(within(navLink('Sponsorship')).queryByText('Not required')).toBeNull();
   });
 
   it('keeps the choice when the page is opened again', async () => {
@@ -107,7 +97,7 @@ describe('the menu', () => {
     await markNotRequired(u, 'Sponsorship');
     first.unmount();
     await menu();
-    expect(within(card('Sponsorship')).getByText('Not required')).toBeTruthy();
+    expect(within(navLink('Sponsorship')).getByText('Not required')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('boothduty_module_a_module-settings')!).data).toEqual({ notRequired: ['sponsorship'] });
   });
 
@@ -117,10 +107,10 @@ describe('the menu', () => {
     const first = await menu();
     await markNotRequired(u, 'Sponsorship');
     first.unmount();
-    window.location.hash = '#/hub/b';
+    window.location.hash = '#/hub/b/overview';
     render(<App />);
-    await screen.findByRole('heading', { level: 1, name: 'Beta Expo' });
-    expect(within(card('Sponsorship')).queryByText('Not required')).toBeNull();
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    expect(within(navLink('Sponsorship')).queryByText('Not required')).toBeNull();
   });
 });
 
@@ -151,7 +141,7 @@ describe('the overview', () => {
     expect(within(section).getAllByText('Not required')).toHaveLength(2);
 
     // and they are no longer among the live areas
-    for (const t of ['Sponsorship', 'Social Event']) expect(screen.getAllByText(t, { selector: 'span' }).every((el) => section.contains(el) || el.closest('label'))).toBe(true);
+    for (const t of ['Sponsorship', 'Social Event']) expect(screen.getAllByText(t, { selector: 'span' }).every((el) => section.contains(el) || el.closest('label') || el.closest('aside'))).toBe(true);
   });
 
   it('leaves the filter chips adding up to the total', async () => {
@@ -191,7 +181,7 @@ describe('the overview', () => {
     expect(window.location.hash).toBe('#/hub/a/sponsorship');
   });
 
-  it('shares the same choice as the menu', async () => {
+  it('shares the same choice as the navigation panel', async () => {
     const u = userEvent.setup();
     const first = await menu();
     await markNotRequired(u, 'Catering & Hospitality');
@@ -204,14 +194,10 @@ describe('the overview', () => {
 });
 
 describe('accessibility', () => {
-  it('menu with the panel open and some marked, and the overview with its new section, have no violations', async () => {
+  it('the overview with the panel open and some areas marked has no violations', async () => {
     const u = userEvent.setup();
-    const first = await menu();
-    await markNotRequired(u, 'Sponsorship');
-    expect(describeViolations(await runAxe())).toBe('');
-    first.unmount();
     await overview();
-    await u.click(screen.getByRole('button', { name: /Modules for this event/ }));
+    await markNotRequired(u, 'Sponsorship');
     expect(describeViolations(await runAxe())).toBe('');
   }, 30000);
 });

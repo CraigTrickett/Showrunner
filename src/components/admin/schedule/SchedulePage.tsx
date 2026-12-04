@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarRange, X } from 'lucide-react';
+import { CalendarRange, Plus } from 'lucide-react';
 import type { EventConfig, KeynoteSession } from '@/types';
 import type { ScheduleData, ScheduleSession } from '@/types/schedule';
 import { getDatesInRange } from '@/lib/matrix';
@@ -14,11 +14,12 @@ import { usePageFocus } from '@/lib/hooks';
 import { useModuleData } from '@/lib/useModuleData';
 import { SaveStatus } from '@/components/common/SaveStatus';
 import { toast } from '@/components/common/Toast';
+import { ListHeader, Segmented, SplitPane } from '@/components/layout/SplitPane';
 import { AgendaPanel } from './AgendaPanel';
 import { DayStructurePanel } from './DayStructurePanel';
 import { RoomsPanel } from './RoomsPanel';
 import { SessionEditor } from './SessionEditor';
-import { SessionsPanel } from './SessionsPanel';
+import { SessionList, SessionsPanel } from './SessionsPanel';
 
 type Tab = 'agenda' | 'sessions' | 'rooms' | 'day';
 
@@ -28,7 +29,7 @@ interface SchedulePageProps {
   onManageStakeholders?: () => void;
 }
 
-export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onBack, onManageStakeholders }) => {
+export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStakeholders }) => {
   const modalRef = usePageFocus();
   const { data, commit, saveState } = useModuleData<ScheduleData>(
     event.id,
@@ -54,6 +55,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onBack, onMan
   const [tab, setTab] = useState<Tab>(data.rooms.length === 0 ? 'rooms' : 'agenda');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removed, setRemoved] = useState<ScheduleSession | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
 
   // A keynote prints its room's name in the run of show. If the room is renamed here, keep that in step.
   useEffect(() => {
@@ -169,122 +171,127 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onBack, onMan
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'agenda', label: 'Agenda', count: data.sessions.filter((s) => s.date && s.startTime).length },
     { id: 'sessions', label: 'Sessions', count: data.sessions.length },
-    { id: 'rooms', label: 'Rooms & layouts', count: data.rooms.length },
-    { id: 'day', label: 'Day structure', count: Object.values(data.dayBlocks).reduce((n, b) => n + b.length, 0) },
+    { id: 'rooms', label: 'Rooms', count: data.rooms.length },
+    { id: 'day', label: 'Days', count: Object.values(data.dayBlocks).reduce((n, b) => n + b.length, 0) },
   ];
 
-  return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby="schedule-modal-title" className="flex flex-col focus:outline-hidden">
-        <div className="border-b border-[#e1e5ea] pb-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start space-x-3.5">
-              <div>
-                <h1 id="schedule-modal-title" className="text-lg font-bold text-[#252a2e] mt-0.5 flex items-center gap-2">
-                  <CalendarRange className="w-5 h-5 text-[#0063a3]" aria-hidden="true" />
-                  <span>Schedule</span>
-                </h1>
-                <SaveStatus state={saveState} className="mt-1" />
-              </div>
-            </div>
-          </div>
+  const changeTab = (id: string) => {
+    setTab(id as Tab);
+    // On a narrow screen the list is all that shows, so a tab with no sessions list needs the detail.
+    if (id !== 'sessions') setShowDetail(true);
+  };
+  const pick = (id: string | null) => {
+    setSelectedId(id);
+    if (id) {
+      setShowDetail(true);
+      if (tab === 'rooms' || tab === 'day') setTab('sessions');
+    }
+  };
 
-          <div role="tablist" aria-label="Schedule" className="mt-4 flex flex-wrap gap-1">
-            {tabs.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => setTab(t.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight') setTab(tabs[(i + 1) % tabs.length].id);
-                  if (e.key === 'ArrowLeft') setTab(tabs[(i + tabs.length - 1) % tabs.length].id);
-                }}
-                className={`focus-ring cursor-pointer rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === t.id ? 'bg-[#0063a3] text-white' : 'bg-white text-[#46535e] border border-[#d8dce0] hover:border-[#0063a3] hover:text-[#0063a3]'
-                }`}
-              >
-                {t.label} <span className="font-mono tabular-nums opacity-80">{t.count}</span>
-              </button>
-            ))}
-          </div>
+  const list = (
+    <>
+      <ListHeader
+        icon={CalendarRange}
+        title="Schedule"
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setTab('sessions');
+              setSelectedId(null);
+              setShowDetail(true);
+            }}
+            aria-label="New session"
+            title="New session"
+            className="focus-ring cursor-pointer rounded-lg p-1.5 text-[#0063a3] hover:bg-[#e5f2f8]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          </button>
+        }
+        status={<SaveStatus state={saveState} />}
+      >
+        <Segmented label="Schedule" value={tab} options={tabs} onChange={changeTab} />
+      </ListHeader>
+      <SessionList data={data} selectedId={selectedId} onSelect={pick} />
+      {removed && (
+        <div role="status" className="m-2 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-[#e1e5ea] bg-white px-3 py-2 text-xs text-[#252a2e] animate-[rise-in_220ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none">
+          <span className="min-w-0 truncate">
+            Removed <span className="font-semibold">&ldquo;{removed.title}&rdquo;</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              commit((prev) => ({ ...prev, sessions: [...prev.sessions, removed] }));
+              setRemoved(null);
+            }}
+            className="focus-ring shrink-0 cursor-pointer rounded px-2 py-0.5 font-semibold text-[#0063a3] hover:bg-[#e5f2f8]"
+          >
+            Undo
+          </button>
         </div>
-
-        <div className="flex-1 pt-4">
-          {tab === 'agenda' && (
-            <div role="tabpanel" aria-label="Agenda">
-              <AgendaPanel
-                data={data}
-                ctx={ctx}
-                days={days}
-                stakeholders={stakeholders}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                onPlace={place}
-                onNudge={nudge}
-                onMoveKeynote={moveKeynote}
-                onAddSession={addSession}
-                onSetDayLayout={(date, spaceId, layoutId) => {
-                  const r = setDayLayout(data, date, spaceId, layoutId);
-                  if (r.ok === false) toast.error(r.error, 'Not changed');
-                  else commit(r.data);
-                }}
-                onGoToRooms={() => setTab('rooms')}
-              >
-                {selected && (
-                  <section aria-label={`Editing ${selected.title}`} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-[#252a2e]">Editing: {selected.title}</h2>
-                      <button type="button" onClick={() => setSelectedId(null)} className="focus-ring cursor-pointer rounded px-2 py-0.5 text-xs font-semibold text-[#46535e] hover:text-[#0063a3]">
-                        Close editor
-                      </button>
-                    </div>
-                    {editor(selected)}
-                  </section>
-                )}
-              </AgendaPanel>
-            </div>
-          )}
-
-          {tab === 'sessions' && (
-            <div role="tabpanel" aria-label="Sessions">
-              <SessionsPanel data={data} stakeholders={stakeholders} selectedId={selectedId} onSelect={setSelectedId} onAdd={addSession} onManageStakeholders={onManageStakeholders} renderEditor={editor} />
-            </div>
-          )}
-
-          {tab === 'day' && (
-            <div role="tabpanel" aria-label="Day structure">
-              <DayStructurePanel data={data} ctx={ctx} days={days} onChange={commit} />
-            </div>
-          )}
-
-          {tab === 'rooms' && (
-            <div role="tabpanel" aria-label="Rooms and layouts">
-              <RoomsPanel data={data} onChange={commit} keynoteSpaceIds={keynoteSpaceIds} />
-            </div>
-          )}
-
-          {removed && (
-            <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded border border-[#d8dce0] bg-white px-3 py-2 text-xs text-[#252a2e] animate-[rise-in_220ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none">
-              <span className="min-w-0 truncate">
-                Removed <span className="font-semibold">&ldquo;{removed.title}&rdquo;</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  commit((prev) => ({ ...prev, sessions: [...prev.sessions, removed] }));
-                  setRemoved(null);
-                }}
-                className="focus-ring shrink-0 cursor-pointer rounded px-2 py-0.5 font-semibold text-[#0063a3] hover:bg-[#e5f2f8]"
-              >
-                Undo
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-    </div>
+      )}
+    </>
   );
+
+  const detail = (
+    <section ref={modalRef} tabIndex={-1} aria-label="Schedule details" className="min-h-full p-4 focus:outline-hidden">
+      {tab === 'agenda' && (
+        <div role="tabpanel" aria-label="Agenda">
+          <AgendaPanel
+            data={data}
+            ctx={ctx}
+            days={days}
+            stakeholders={stakeholders}
+            selectedId={selectedId}
+            onSelect={pick}
+            onPlace={place}
+            onNudge={nudge}
+            onMoveKeynote={moveKeynote}
+            onAddSession={addSession}
+            onSetDayLayout={(date, spaceId, layoutId) => {
+              const r = setDayLayout(data, date, spaceId, layoutId);
+              if (r.ok === false) toast.error(r.error, 'Not changed');
+              else commit(r.data);
+            }}
+            onGoToRooms={() => setTab('rooms')}
+          >
+            {selected && (
+              <section aria-label={`Editing ${selected.title}`} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#252a2e]">Editing: {selected.title}</h2>
+                  <button type="button" onClick={() => setSelectedId(null)} className="focus-ring cursor-pointer rounded px-2 py-0.5 text-xs font-semibold text-[#46535e] hover:text-[#0063a3]">
+                    Close editor
+                  </button>
+                </div>
+                {editor(selected)}
+              </section>
+            )}
+          </AgendaPanel>
+        </div>
+      )}
+
+      {tab === 'sessions' && (
+        <div role="tabpanel" aria-label="Sessions" className="-m-4">
+          <SessionsPanel data={data} stakeholders={stakeholders} selected={selected} onSelect={pick} onAdd={(input) => {
+            const id = addSession(input);
+            return id;
+          }} onManageStakeholders={onManageStakeholders} renderEditor={editor} />
+        </div>
+      )}
+
+      {tab === 'day' && (
+        <div role="tabpanel" aria-label="Day structure">
+          <DayStructurePanel data={data} ctx={ctx} days={days} onChange={commit} />
+        </div>
+      )}
+
+      {tab === 'rooms' && (
+        <div role="tabpanel" aria-label="Rooms and layouts">
+          <RoomsPanel data={data} onChange={commit} keynoteSpaceIds={keynoteSpaceIds} />
+        </div>
+      )}
+    </section>
+  );
+
+  return <SplitPane list={list} detail={detail} showDetail={showDetail} onShowList={() => setShowDetail(false)} listName="sessions" listWidth="md:w-[20rem] lg:w-[23rem]" />;
 };

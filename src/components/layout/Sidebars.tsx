@@ -4,7 +4,7 @@ import { ADMIN_MODULES } from '@/data/adminModules';
 import type { AdminModuleCategory } from '@/types/adminHub';
 import type { EventConfig } from '@/types';
 import { MODULE_ICONS } from '@/components/admin/moduleIcons';
-import { useModuleSettings } from '@/lib/moduleSettings';
+import { useEventModuleSettings } from '@/lib/moduleSettings';
 import { hrefs } from '@/lib/route';
 import { formatDate } from '@/lib/utils';
 import { AppShell, NavBrand, NavGroup, NavItem } from './AppShell';
@@ -15,7 +15,7 @@ const FOOT = ['badging-registration', 'other'];
 
 /** The panel inside an event: every area, grouped by category, with Overview on top. */
 export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> = ({ event, activeId }) => {
-  const { notRequired } = useModuleSettings(event.id);
+  const { notRequired } = useEventModuleSettings();
 
   const link = (id: string) => {
     const m = ADMIN_MODULES.find((x) => x.id === id);

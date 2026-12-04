@@ -9,6 +9,8 @@ import { useEvents } from '@/components/home/useEvents';
 import { AppShell } from '@/components/layout/AppShell';
 import { EventSidebar } from '@/components/layout/Sidebars';
 import { ADMIN_MODULES } from '@/data/adminModules';
+import { ModuleSettingsContext, useModuleSettings } from '@/lib/moduleSettings';
+import type { EventConfig } from '@/types';
 import { resolveModuleScreen } from './moduleScreens';
 
 interface ModulePageProps {
@@ -55,9 +57,16 @@ export const ModulePage: React.FC<ModulePageProps> = ({ eventId, moduleId }) => 
   if (isExpoFloor || shared !== eventId) return <PageSpinner />;
   if (!Screen) return <NotFoundPage message="That area does not exist." />;
 
+  return <EventFrame event={event} moduleId={moduleId} Screen={Screen} />;
+};
+
+/** An event's area inside the shell. Holds the event's settings once, so the navigation and the overview agree. */
+const EventFrame: React.FC<{ event: EventConfig; moduleId: string; Screen: NonNullable<ReturnType<typeof resolveModuleScreen>> }> = ({ event, moduleId, Screen }) => {
+  const settings = useModuleSettings(event.id);
   const moduleTitle = ADMIN_MODULES.find((m) => m.id === moduleId)?.title ?? moduleId;
 
   return (
+    <ModuleSettingsContext.Provider value={settings}>
     <AppShell
       sidebar={<EventSidebar event={event} activeId={moduleId} />}
       title={
@@ -74,5 +83,6 @@ export const ModulePage: React.FC<ModulePageProps> = ({ eventId, moduleId }) => 
         />
       </Suspense>
     </AppShell>
+    </ModuleSettingsContext.Provider>
   );
 };

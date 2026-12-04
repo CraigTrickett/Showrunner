@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, X } from 'lucide-react';
+import { Calculator, Plus, ReceiptText } from 'lucide-react';
 import type { EventConfig } from '@/types';
 import type { BudgetData } from '@/types/budget';
-import { usePageFocus } from '@/lib/hooks';
 import { getStakeholders } from '@/lib/stakeholders';
 import { createEmptyBudget, normaliseBudget } from '@/lib/budget';
 import { loadModule, pullModule, saveModule } from '@/lib/moduleStore';
 import type { SyncStatus } from '@/lib/moduleStore';
 import { BudgetSummary } from './BudgetSummary';
 import { ApprovalPanel } from './ApprovalPanel';
-import { CostLinesPanel } from './CostLinesPanel';
+import { ListHeader, Segmented, SplitPane } from '@/components/layout/SplitPane';
+import { AddLineForm, CostLineDetail, CostLinesList, useCostLines } from './CostLinesPanel';
 
 export const BUDGET_MODULE_ID = 'budget';
 
@@ -25,17 +25,26 @@ const SYNC_TEXT: Record<SaveState, { text: string; tone: string }> = {
   checking: { text: '', tone: '#5b6770' },
   saving: { text: 'Saving\u2026', tone: '#5b6770' },
   synced: { text: 'Saved and shared', tone: '#005a28' },
-  local_only: { text: 'Saved on this device. Shared storage is not set up.', tone: '#46535e' },
-  not_synced: { text: 'Saved on this device only. Sign in as admin to share it.', tone: '#6e4600' },
+  local_only: {
+    text: 'Saved on this device. Shared storage is not set up.',
+    tone: '#46535e',
+  },
+  not_synced: {
+    text: 'Saved on this device only. Sign in as admin to share it.',
+    tone: '#6e4600',
+  },
 };
 
-export const BudgetPage: React.FC<BudgetPageProps> = ({ event, onBack, onManageStakeholders }) => {
-  const modalRef = usePageFocus();
+export const BudgetPage: React.FC<BudgetPageProps> = ({ event, onManageStakeholders }) => {
   const stakeholders = useMemo(() => getStakeholders(event.id), [event.id]);
   const [data, setData] = useState<BudgetData>(() =>
-    normaliseBudget(loadModule<BudgetData>(event.id, BUDGET_MODULE_ID, createEmptyBudget).data)
+    normaliseBudget(loadModule<BudgetData>(event.id, BUDGET_MODULE_ID, createEmptyBudget).data),
   );
   const [saveState, setSaveState] = useState<SaveState>('checking');
+  const [view, setView] = useState<'lines' | 'approval'>('lines');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const saveSeq = useRef(0);
   const mounted = useRef(true);
 
@@ -69,39 +78,128 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({ event, onBack, onManageS
         if (mounted.current && seq === saveSeq.current) setSaveState(status);
       });
     },
-    [event.id]
+    [event.id],
   );
 
   const sync = SYNC_TEXT[saveState];
+  const actions = useCostLines(data, commit);
+
+  const selected = data.lines.find((l) => l.id === selectedId) ?? null;
+  const pickView = (id: string) => {
+    setView(id as 'lines' | 'approval');
+    setIsAdding(false);
+    if (id === 'approval') setShowDetail(true);
+  };
+  const select = (id: string) => {
+    setView('lines');
+    setIsAdding(false);
+    setSelectedId(id);
+    setShowDetail(true);
+  };
+  const removeLine = (id: string) => {
+    actions.remove(id);
+    setSelectedId(null);
+    setShowDetail(false);
+  };
+  const undo = () => {
+    const id = actions.undo();
+    if (id) setSelectedId(id);
+  };
+
+  const list = (
+    <>
+      <ListHeader
+        icon={Calculator}
+        title="Budget"
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setView('lines');
+              setIsAdding(true);
+              setShowDetail(true);
+            }}
+            disabled={isAdding}
+            aria-label="Add cost line"
+            className="focus-ring flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#0063a3] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#004f83] disabled:cursor-default disabled:opacity-50"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Add
+          </button>
+        }
+        status={
+          <p role="status" className="min-h-4 text-[11px]" style={{ color: sync.tone }}>
+            {sync.text}
+          </p>
+        }
+      >
+        <Segmented
+          label="Budget view"
+          value={view}
+          onChange={pickView}
+          options={[
+            { id: 'lines', label: 'Cost lines', count: data.lines.length },
+            { id: 'approval', label: 'Approval' },
+          ]}
+        />
+      </ListHeader>
+      <CostLinesList
+        data={data}
+        selectedId={view === 'lines' && !isAdding ? selectedId : null}
+        onSelect={select}
+        actions={actions}
+        onUndo={undo}
+      />
+    </>
+  );
+
+  let body: React.ReactNode;
+  if (view === 'approval') {
+    body = <ApprovalPanel data={data} stakeholders={stakeholders} onCommit={commit} onManageStakeholders={onManageStakeholders} />;
+  } else if (isAdding) {
+    body = (
+      <section aria-label="New cost line" className="space-y-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#46535e]">New cost line</h2>
+        <AddLineForm
+          data={data}
+          stakeholders={stakeholders}
+          onAdd={(line) => {
+            actions.add(line);
+            setIsAdding(false);
+            setSelectedId(line.id);
+          }}
+          onCancel={() => setIsAdding(false)}
+        />
+      </section>
+    );
+  } else if (selected) {
+    body = (
+      <CostLineDetail key={selected.id} line={selected} data={data} stakeholders={stakeholders} actions={actions} onRemove={removeLine} />
+    );
+  } else {
+    body = (
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#c5ccd3] px-4 py-10 text-center">
+        <ReceiptText className="h-5 w-5 text-[#46535e]" aria-hidden="true" />
+        <p className="text-xs font-semibold text-[#252a2e]">
+          {data.lines.length === 0 ? 'Add your first cost line' : 'Choose a cost line'}
+        </p>
+        <p className="text-[11px] text-[#46535e]">Its figures and details open here.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby="budget-modal-title" className="flex flex-col focus:outline-hidden">
-        <div className="border-b border-[#e1e5ea] pb-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start space-x-3.5">
-              <div>
-                <h1 id="budget-modal-title" className="text-lg font-bold text-[#252a2e] mt-0.5 flex items-center gap-2">
-                  <Calculator className="w-5 h-5 text-[#0063a3]" aria-hidden="true" />
-                  <span>Budget</span>
-                </h1>
-                <p role="status" className="mt-1 min-h-4 text-[11px]" style={{ color: sync.tone }}>
-                  {sync.text}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 pt-4 space-y-4">
+    <SplitPane
+      listName="cost lines"
+      showDetail={showDetail}
+      onShowList={() => setShowDetail(false)}
+      list={list}
+      detail={
+        <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
           <BudgetSummary data={data} />
-          <ApprovalPanel data={data} stakeholders={stakeholders} onCommit={commit} onManageStakeholders={onManageStakeholders} />
-          <CostLinesPanel data={data} stakeholders={stakeholders} onCommit={commit} />
+          {body}
         </div>
-      </section>
-    </div>
+      }
+    />
   );
 };

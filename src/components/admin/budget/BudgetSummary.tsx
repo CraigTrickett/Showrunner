@@ -5,11 +5,11 @@ import { TOTAL_STYLE } from './levelStyle';
 
 const Stat: React.FC<{ label: string; value: string; note?: string; tone?: string }> = ({ label, value, note, tone }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold text-[#5b6770]">{label}</dt>
+    <dt className="text-[11px] font-semibold text-[#46535e]">{label}</dt>
     <dd className="mt-0.5 truncate font-mono text-lg font-bold tabular-nums" style={{ color: tone || '#252a2e' }}>
       {value}
     </dd>
-    {note && <dd className="text-[11px] text-[#5b6770]">{note}</dd>}
+    {note && <dd className="text-[11px] text-[#46535e]">{note}</dd>}
   </div>
 );
 
@@ -27,8 +27,8 @@ export const BudgetSummary: React.FC<{ data: BudgetData }> = ({ data }) => {
   const over = totals.headroom !== null && totals.headroom < 0;
 
   return (
-    <section aria-label="Budget summary" className="rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
+    <section aria-label="Budget summary" className="rounded-xl border border-[#e1e5ea] bg-white p-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
         <Stat label="Approved" value={totals.approved === null ? 'Not set' : money(totals.approved)} />
         <Stat label="Forecast" value={money(totals.forecast)} note="Latest figure per line" />
         <Stat label="Committed" value={money(totals.committed)} note="Quoted, ordered or invoiced" />
@@ -54,7 +54,7 @@ export const BudgetSummary: React.FC<{ data: BudgetData }> = ({ data }) => {
             )}
           </p>
           <span
-            className="rounded border px-2 py-0.5 font-semibold"
+            className="rounded-lg border px-2 py-0.5 font-semibold"
             style={{ color: style.text, background: style.bg, borderColor: style.border }}
           >
             {style.label}
