@@ -86,3 +86,32 @@ export const Segmented: React.FC<{ label: string; value: string; options: { id: 
     ))}
   </div>
 );
+
+/** The same choice as Segmented, laid out as a vertical menu like the left navigation panel. */
+export const VerticalTabs: React.FC<{ label: string; value: string; options: { id: string; label: string; count?: number }[]; onChange: (id: string) => void }> = ({ label, value, options, onChange }) => (
+  <div role="tablist" aria-label={label} aria-orientation="vertical" className="flex flex-col gap-0.5">
+    {options.map((o, i) => {
+      const active = value === o.id;
+      return (
+        <button
+          key={o.id}
+          type="button"
+          role="tab"
+          aria-selected={active}
+          tabIndex={active ? 0 : -1}
+          onClick={() => onChange(o.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') onChange(options[(i + 1) % options.length].id);
+            if (e.key === 'ArrowUp') onChange(options[(i + options.length - 1) % options.length].id);
+          }}
+          className={`focus-ring flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+            active ? 'bg-[#0063a3] font-semibold text-white' : 'font-medium text-[#252a2e] hover:bg-[#e8f1f8]'
+          }`}
+        >
+          <span>{o.label}</span>
+          {o.count !== undefined && <span className={`font-mono text-[11px] tabular-nums ${active ? 'text-white/80' : 'text-[#5b6770]'}`}>{o.count}</span>}
+        </button>
+      );
+    })}
+  </div>
+);

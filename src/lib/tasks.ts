@@ -20,6 +20,7 @@ export interface TaskInput {
   owner?: StakeholderRef | null;
   raisedBy?: string;
   dueDate?: string;
+  priority?: Task['priority'];
 }
 
 export function createTask(input: TaskInput, now: Date = new Date()): Task {
@@ -31,6 +32,7 @@ export function createTask(input: TaskInput, now: Date = new Date()): Task {
     owner: input.owner ?? undefined,
     raisedBy: input.raisedBy?.trim() || undefined,
     dueDate: input.dueDate || undefined,
+    priority: input.priority,
     status: 'open',
     createdAt: now.toISOString(),
   };
@@ -78,3 +80,26 @@ export function taskStats(tasks: Task[], today: string = todayIso()): TaskStats 
     done: tasks.filter((t) => t.status === 'done').length,
   };
 }
+
+const DAY_MS = 86_400_000;
+const utcDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+
+/** Whole days from today until the due date (negative once it has passed). */
+export const daysUntil = (due: string, today: string = todayIso()): number => Math.round((utcDay(due) - utcDay(today)) / DAY_MS);
+
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+/** "in 3 months", "in 2 weeks", "in 5 days", "Due today", "4 days overdue". Months and weeks are rounded down. */
+export function countdownLabel(due: string, today: string = todayIso()): string {
+  const d = daysUntil(due, today);
+  if (d === 0) return 'Due today';
+  const n = Math.abs(d);
+  const span = n < 7 ? plural(n, 'day') : n < 30 ? plural(Math.floor(n / 7), 'week') : plural(Math.floor(n / 30), 'month');
+  return d > 0 ? `in ${span}` : `${span} overdue`;
+}
+
+export const PRIORITIES: { id: 'high' | 'medium' | 'low'; label: string }[] = [
+  { id: 'high', label: 'High' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'low', label: 'Low' },
+];

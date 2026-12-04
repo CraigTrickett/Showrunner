@@ -1,9 +1,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ListChecks, Plus, Trash2 } from 'lucide-react';
 import type { KeyStakeholder } from '@/types';
-import type { Task } from '@/types/tasks';
+import type { Task, TaskPriority } from '@/types/tasks';
 import type { StakeholderRef } from '@/types/stakeholderRef';
-import { createTask, isOverdue, sortTasks, taskStats, toggleTask } from '@/lib/tasks';
+import { countdownLabel, createTask, isOverdue, PRIORITIES, sortTasks, taskStats, toggleTask } from '@/lib/tasks';
 import { formatDate } from '@/lib/utils';
 import { InlineText, inlineFieldClass } from './InlineField';
 import { StakeholderSelect, formFieldClass } from './StakeholderSelect';
@@ -28,6 +28,9 @@ interface TaskListProps {
   showRaisedBy?: boolean;
   heading?: string;
   description?: string;
+  /** Show how long until each task is due, and a Priority list on each task. */
+  showCountdown?: boolean;
+  showPriority?: boolean;
 }
 
 export const TaskList: React.FC<TaskListProps> = ({
@@ -41,6 +44,8 @@ export const TaskList: React.FC<TaskListProps> = ({
   showRaisedBy,
   heading = 'Tasks',
   description,
+  showCountdown,
+  showPriority,
 }) => {
   const uid = useId();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -48,6 +53,7 @@ export const TaskList: React.FC<TaskListProps> = ({
   const [owner, setOwner] = useState<StakeholderRef | null>(null);
   const [dueDate, setDueDate] = useState('');
   const [raisedBy, setRaisedBy] = useState('');
+  const [priority, setPriority] = useState<TaskPriority | ''>('');
   const [tag, setTag] = useState(moduleId ?? moduleOptions?.[0]?.id ?? '');
   const [removed, setRemoved] = useState<Task | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -68,11 +74,12 @@ export const TaskList: React.FC<TaskListProps> = ({
       titleRef.current?.focus();
       return;
     }
-    onAdd(createTask({ title, owner, dueDate, raisedBy: showRaisedBy ? raisedBy : undefined, moduleId: moduleId ?? (tag || undefined) }));
+    onAdd(createTask({ title, owner, dueDate, raisedBy: showRaisedBy ? raisedBy : undefined, moduleId: moduleId ?? (tag || undefined), priority: showPriority && priority ? priority : undefined }));
     setAnnouncement(`Added task ${title.trim()}.`);
     setTitle('');
     setDueDate('');
     setRaisedBy('');
+    setPriority('');
     titleRef.current?.focus();
   };
 
@@ -124,6 +131,21 @@ export const TaskList: React.FC<TaskListProps> = ({
           </label>
           <input id={`${uid}-due`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={formFieldClass} />
         </div>
+        {showPriority && (
+          <div className="w-32">
+            <label htmlFor={`${uid}-priority`} className="mb-1 block text-[11px] font-semibold text-[#252a2e]">
+              Priority
+            </label>
+            <select id={`${uid}-priority`} value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority | '')} className={formFieldClass}>
+              <option value="">No priority</option>
+              {PRIORITIES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {showRaisedBy && (
           <div className="w-44">
             <label htmlFor={`${uid}-raised`} className="mb-1 block text-[11px] font-semibold text-[#252a2e]">
@@ -223,7 +245,12 @@ export const TaskList: React.FC<TaskListProps> = ({
                     className={`${inlineFieldClass} ${overdue ? 'font-semibold text-[#9e1b16]' : ''}`}
                     title={task.dueDate ? formatDate(task.dueDate) : 'No due date'}
                   />
-                  {overdue && <span className="px-2 text-[11px] font-semibold text-[#9e1b16]">Overdue</span>}
+                  {showCountdown && task.dueDate && (
+                    <span data-testid="countdown" className={`block px-2 text-[11px] font-semibold ${done ? 'text-[#5b6770]' : overdue ? 'text-[#9e1b16]' : 'text-[#46535e]'}`}>
+                      {done ? 'Done' : countdownLabel(task.dueDate)}
+                    </span>
+                  )}
+                  {overdue && !showCountdown && <span className="px-2 text-[11px] font-semibold text-[#9e1b16]">Overdue</span>}
                   {task.dateIndicative && task.dueDate && task.status === 'open' && (
                     <button
                       type="button"
@@ -236,6 +263,24 @@ export const TaskList: React.FC<TaskListProps> = ({
                     </button>
                   )}
                 </div>
+
+                {showPriority && (
+                  <div className="w-28">
+                    <select
+                      aria-label={`Priority of task ${task.title}`}
+                      value={task.priority ?? ''}
+                      onChange={(e) => onUpdate(task.id, { priority: (e.target.value || undefined) as TaskPriority | undefined })}
+                      className={`${inlineFieldClass} cursor-pointer`}
+                    >
+                      <option value="">No priority</option>
+                      {PRIORITIES.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {moduleOptions && (
                   <div className="w-40">

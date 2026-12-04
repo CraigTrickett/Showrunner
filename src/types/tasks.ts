@@ -1,6 +1,7 @@
 import type { StakeholderRef } from './stakeholderRef';
 
 export type TaskStatus = 'open' | 'done';
+export type TaskPriority = 'high' | 'medium' | 'low';
 
 /**
  * One shared task list per event. A task is tagged with the module it belongs to
@@ -19,6 +20,7 @@ export interface Task {
   dueDate?: string;
   /** True when the date was moved across from another event as a guide, and nobody has confirmed it yet. */
   dateIndicative?: boolean;
+  priority?: TaskPriority;
   status: TaskStatus;
   createdAt: string;
   completedAt?: string;

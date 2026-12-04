@@ -14,7 +14,7 @@ import { usePageFocus } from '@/lib/hooks';
 import { useModuleData } from '@/lib/useModuleData';
 import { SaveStatus } from '@/components/common/SaveStatus';
 import { toast } from '@/components/common/Toast';
-import { ListHeader, Segmented, SplitPane } from '@/components/layout/SplitPane';
+import { ListHeader, SplitPane, VerticalTabs } from '@/components/layout/SplitPane';
 import { AgendaPanel } from './AgendaPanel';
 import { DayStructurePanel } from './DayStructurePanel';
 import { RoomsPanel } from './RoomsPanel';
@@ -210,7 +210,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStake
         }
         status={<SaveStatus state={saveState} />}
       >
-        <Segmented label="Schedule" value={tab} options={tabs} onChange={changeTab} />
+        <VerticalTabs label="Schedule" value={tab} options={tabs} onChange={changeTab} />
       </ListHeader>
       <SessionList data={data} selectedId={selectedId} onSelect={pick} />
       {removed && (
