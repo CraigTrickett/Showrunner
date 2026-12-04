@@ -17,7 +17,6 @@ import {
   addStakeholder,
   updateStakeholder,
   deleteStakeholder,
-  addSampleStakeholders,
   INVOLVED_AREAS_OPTIONS,
   TEAMS_OPTIONS,
 } from "@/lib/stakeholders";
@@ -325,15 +324,6 @@ export const KeyStakeholdersPage: React.FC<KeyStakeholdersPageProps> = ({
             {stakeholders.length === 0 ? (
               <>
                 <p>No key stakeholders yet.</p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStakeholders(addSampleStakeholders(event.id))
-                  }
-                  className="focus-ring cursor-pointer rounded px-2 py-1 text-xs font-semibold text-[#46535e] underline hover:text-[#0063a3]"
-                >
-                  Add sample data
-                </button>
               </>
             ) : (
               <p>No stakeholders found matching your filters.</p>

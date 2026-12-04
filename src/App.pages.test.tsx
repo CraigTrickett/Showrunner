@@ -257,3 +257,22 @@ describe('not-found and odd addresses', () => {
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });
+
+describe('the All Events page sections', () => {
+  it('lists Current and upcoming events above Past events', async () => {
+    fb.events = [
+      makeEvent('old', 'Old Expo', { startDate: '2020-01-01', endDate: '2020-01-02' }),
+      makeEvent('new', 'New Expo', { startDate: '2099-01-01', endDate: '2099-01-02' }),
+    ];
+    window.location.hash = '#/';
+    render(<App />);
+    const current = await screen.findByRole('heading', { name: /Current and upcoming events/ });
+    const past = screen.getByRole('heading', { name: /^Past events/ });
+    expect(current.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const newLink = screen.getByRole('link', { name: 'Open New Expo' });
+    const oldLink = screen.getByRole('link', { name: 'Open Old Expo' });
+    expect(past.compareDocumentPosition(oldLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(current.compareDocumentPosition(newLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(newLink.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

@@ -42,9 +42,15 @@ export const TEAMS_OPTIONS = [
   'Creative & Brand',
 ];
 
+/**
+ * Made-up people from the demo data, such as sarah.chen@saasdisrupt.io. They are never shown: anything
+ * stored with one of these addresses is left out when stakeholders are read, and goes for good the next time the list is saved.
+ */
+export const isPlaceholderStakeholder = (s: Pick<KeyStakeholder, 'email'>): boolean => /@saasdisrupt\.io\s*$/i.test(s.email ?? '');
+
 const asStakeholders = (raw: unknown): KeyStakeholder[] =>
   (Array.isArray(raw) ? raw : []).filter(
-    (x): x is KeyStakeholder => typeof x === 'object' && x !== null && typeof (x as KeyStakeholder).id === 'string'
+    (x): x is KeyStakeholder => typeof x === 'object' && x !== null && typeof (x as KeyStakeholder).id === 'string' && !isPlaceholderStakeholder(x as KeyStakeholder)
   );
 
 function readLegacyStakeholders(eventId: string): KeyStakeholder[] {
@@ -205,65 +211,4 @@ function mergeRosterIntoStakeholders(
   }
 
   return existingStakeholders;
-}
-
-/** Made-up people for trying the module out. Never added unless asked for. */
-export function createSampleStakeholders(eventId: string): KeyStakeholder[] {
-  return [
-    {
-      id: `stk_sarah_chen`,
-      eventId,
-      firstName: 'Sarah',
-      lastName: 'Chen',
-      email: 'sarah.chen@saasdisrupt.io',
-      team: 'Executive Leadership',
-      involvedWith: ['Keynote / General Session', 'Expo Booths', 'Marketing'],
-      phone: '+1 (415) 555-0192',
-      notes: 'Keynote opening address speaker; booth captain for morning peak.',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: `stk_marcus_vance`,
-      eventId,
-      firstName: 'Marcus',
-      lastName: 'Vance',
-      email: 'marcus.vance@saasdisrupt.io',
-      team: 'Developer Advocacy',
-      involvedWith: ['Keynote / General Session', 'Expo Booths', 'Schedule'],
-      phone: '+1 (415) 555-0143',
-      notes: 'Live developer spatial AI demo in Keynote; lead booth demonstrator.',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: `stk_elena_rostova`,
-      eventId,
-      firstName: 'Elena',
-      lastName: 'Rostova',
-      email: 'elena.rostova@saasdisrupt.io',
-      team: 'Product Marketing',
-      involvedWith: ['Marketing', 'Keynote / General Session', 'Social Event'],
-      phone: '+1 (415) 555-0188',
-      notes: 'Slide deck master owner and VIP customer liaison.',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: `stk_dev_patel`,
-      eventId,
-      firstName: 'Dev',
-      lastName: 'Patel',
-      email: 'dev.patel@saasdisrupt.io',
-      team: 'Sales Engineering',
-      involvedWith: ['Expo Booths', 'Badging & Registration'],
-      createdAt: new Date().toISOString(),
-    },
-  ];
-}
-
-/** Adds the sample people not already listed, and returns everyone. */
-export function addSampleStakeholders(eventId: string): KeyStakeholder[] {
-  const current = getStakeholders(eventId);
-  const have = new Set(current.map((s) => s.email.toLowerCase()));
-  const merged = [...current, ...createSampleStakeholders(eventId).filter((s) => !have.has(s.email.toLowerCase()))];
-  saveStakeholders(eventId, merged);
-  return merged;
 }

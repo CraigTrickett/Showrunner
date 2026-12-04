@@ -27,6 +27,15 @@ export const EventsPage: React.FC = () => {
     if (!q) return byFilter;
     return byFilter.filter((e) => e.title.toLowerCase().includes(q) || (e.location && e.location.toLowerCase().includes(q)));
   }, [events, query, filter, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On "All events" the ones that have already taken place sit lower down, under their own heading.
+  const sections = useMemo(() => {
+    if (filter !== 'all') return [{ id: 'list', label: filter === 'past' ? 'Past events' : 'Upcoming events', items: shown }];
+    const past = shown.filter(isPast);
+    return [
+      { id: 'current', label: 'Current and upcoming events', items: shown.filter((e) => !isPast(e)) },
+      { id: 'past', label: 'Past events', items: past },
+    ].filter((sec) => sec.items.length > 0);
+  }, [shown, filter, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDelete = async (evt: EventConfig) => {
     if (!window.confirm(`Permanently delete "${evt.title}"? This removes it for everyone and cannot be undone.`)) return;
@@ -104,19 +113,25 @@ export const EventsPage: React.FC = () => {
           )}
         </div>
       ) : (
-        <ul className="space-y-1">
-          {shown.map((evt) => (
+        <div className="space-y-5">
+          {sections.map((sec) => (
+            <section key={sec.id} aria-labelledby={`events-${sec.id}`}>
+              <h2 id={`events-${sec.id}`} className="mb-1 px-3 text-[11px] font-bold uppercase tracking-wide text-[#7c8791]">
+                {sec.label} <span className="font-semibold normal-case tracking-normal">({sec.items.length})</span>
+              </h2>
+              <ul className="space-y-1">
+          {sec.items.map((evt) => (
             <li key={evt.id} className="group relative flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-[#e8f1f8] focus-within:bg-[#e8f1f8]">
               <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0063a3] text-xs font-bold text-white">
                 {evt.title.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-sm font-bold text-[#252a2e]">
+                  <h3 className="truncate text-sm font-bold text-[#252a2e]">
                     <a href={hrefs.module(evt.id, 'overview')} aria-label={`Open ${evt.title}`} className="focus-ring rounded after:absolute after:inset-0 after:content-['']">
                       {evt.title}
                     </a>
-                  </h2>
+                  </h3>
                   <span className="shrink-0 rounded-full bg-[#e5f2f8] px-2 py-0.5 text-[10px] font-semibold text-[#0063a3]">{evt.staffCapacityPerSlot} staff/shift</span>
                   {isPast(evt) && <span className="shrink-0 rounded-full bg-[#e8ecf0] px-2 py-0.5 text-[10px] font-semibold text-[#46535e]">Past</span>}
                 </div>
@@ -165,7 +180,10 @@ export const EventsPage: React.FC = () => {
               </div>
             </li>
           ))}
-        </ul>
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
 

@@ -88,9 +88,11 @@ export const NavItem: React.FC<{
   tag?: string;
   trailing?: React.ReactNode;
   dim?: boolean;
-}> = ({ href, icon: Icon, label, current, tag, trailing, dim }) => (
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+}> = ({ href, icon: Icon, label, current, tag, trailing, dim, onClick }) => (
   <a
     href={href}
+    onClick={onClick}
     aria-current={current ? 'page' : undefined}
     className={cn(
       'focus-ring flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] transition-colors',

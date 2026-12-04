@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronRight, Layers, LayoutDashboard, OctagonAlert, X } from 'lucide-react';
 import type { EventConfig } from '@/types';
 import type { AdminModuleCategory, AdminModuleItem } from '@/types/adminHub';
@@ -44,6 +44,22 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
   const [filter, setFilter] = useState<ModuleState | 'all'>('all');
   const [panelOpen, setPanelOpen] = useState(false);
   const moduleSettings = useEventModuleSettings();
+  const modulesRef = useRef<HTMLDivElement>(null);
+
+  // "Edit Event Modules" in the navigation lands here: open the section, bring it into view and focus its heading button.
+  useEffect(() => {
+    const reveal = () => {
+      if (!/[?&]modules\b/.test(window.location.hash)) return;
+      setPanelOpen(true);
+      requestAnimationFrame(() => {
+        modulesRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        modulesRef.current?.querySelector<HTMLElement>('button')?.focus();
+      });
+    };
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    return () => window.removeEventListener('hashchange', reveal);
+  }, []);
   const { notRequired } = moduleSettings;
 
   const allRows = useMemo(
@@ -82,9 +98,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
         </div>
 
         <div className="flex-1 pt-4 space-y-4">
-          <ModulesForEventPanel settings={moduleSettings} open={panelOpen} onToggle={() => setPanelOpen((v) => !v)} />
-
-          <section aria-label="Event at a glance" className="rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
+                    <section aria-label="Event at a glance" className="rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               <div>
                 <dt className="text-[11px] font-semibold text-[#5b6770]">Event starts</dt>
@@ -148,6 +162,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
               </ul>
             </section>
           ))}
+
+          <div ref={modulesRef} id="modules-for-event" className="scroll-mt-4">
+            <ModulesForEventPanel settings={moduleSettings} open={panelOpen} onToggle={() => setPanelOpen((v) => !v)} />
+          </div>
 
           {skipped.length > 0 && (
             <section aria-labelledby="ov-not-required">

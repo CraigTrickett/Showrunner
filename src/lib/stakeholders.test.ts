@@ -4,8 +4,8 @@ import {
   addStakeholder,
   updateStakeholder,
   deleteStakeholder,
-  addSampleStakeholders,
-  createSampleStakeholders,
+  isPlaceholderStakeholder,
+  saveStakeholders,
 } from './stakeholders';
 import type { StaffMember } from '@/types';
 
@@ -177,14 +177,14 @@ describe('normaliseInvolvedAreas', () => {
       expect(list.some((s) => /saasdisrupt/.test(s.email))).toBe(false);
     });
 
-    it('adds the sample people only when asked, once, and keeps anyone already there', () => {
-      expect(getStakeholders('evt_s')).toEqual([]);
-      const sample = createSampleStakeholders('evt_s');
-      expect(sample.length).toBeGreaterThan(0);
-      const added = addSampleStakeholders('evt_s');
-      expect(added).toHaveLength(sample.length);
-      expect(addSampleStakeholders('evt_s')).toHaveLength(sample.length); // asking again changes nothing
-      expect(getStakeholders('evt_s')).toHaveLength(sample.length);
+    it('leaves out made-up people at @saasdisrupt.io, however they got there', () => {
+      saveStakeholders('evt_p', [
+        { id: 'stk_old', eventId: 'evt_p', firstName: 'Sarah', lastName: 'Chen', email: 'sarah.chen@saasdisrupt.io', team: '', involvedWith: [], createdAt: '2026-01-01T00:00:00.000Z' } as never,
+        { id: 'stk_real', eventId: 'evt_p', firstName: 'Real', lastName: 'Person', email: 'real@company.com', team: '', involvedWith: [], createdAt: '2026-01-01T00:00:00.000Z' } as never,
+      ]);
+      expect(getStakeholders('evt_p').map((x) => x.firstName)).toEqual(['Real']);
+      expect(isPlaceholderStakeholder({ email: 'A@SaaSDisrupt.io' })).toBe(true);
+      expect(isPlaceholderStakeholder({ email: 'a@company.com' })).toBe(false);
     });
   });
 });

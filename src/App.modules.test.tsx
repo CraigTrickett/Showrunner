@@ -114,6 +114,48 @@ describe('the navigation panel', () => {
   });
 });
 
+describe('picking a module that is not required', () => {
+  it('asks first; Cancel closes the dialog and stays put', async () => {
+    const u = userEvent.setup();
+    await menu();
+    await markNotRequired(u, 'Sponsorship');
+    await u.click(navLink('Sponsorship'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/currently disabled for this event/)).toBeTruthy();
+    await u.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe('#/hub/a/overview');
+  });
+
+  it('Edit Event Modules goes to the modules section on the Overview and opens it', async () => {
+    const u = userEvent.setup();
+    await menu();
+    await markNotRequired(u, 'Sponsorship');
+    await u.click(navLink('Sponsorship'));
+    await u.click(await screen.findByRole('button', { name: 'Edit Event Modules' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe('#/hub/a/overview?modules');
+    expect(screen.getByRole('button', { name: /Modules for this event/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('the Modules for this event section sits just above Not required for this event', async () => {
+    const u = userEvent.setup();
+    await menu();
+    await markNotRequired(u, 'Sponsorship');
+    const panel = screen.getByRole('button', { name: /Modules for this event/ });
+    const skipped = await screen.findByRole('heading', { name: /Not required for this event/ });
+    expect(panel.compareDocumentPosition(skipped) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Badging & Registration and Other sit in the list with the other modules', async () => {
+    await menu();
+    const links = within(nav()).getAllByRole('link').map((l) => l.textContent ?? '');
+    const idx = (t: string) => links.findIndex((x) => x.startsWith(t));
+    expect(idx('Badging & Registration')).toBeGreaterThan(-1);
+    expect(idx('Other')).toBeGreaterThan(idx('Badging & Registration'));
+  });
+});
+
 describe('the overview', () => {
   it('has the panel closed, and counts every area to begin with', async () => {
     await overview();

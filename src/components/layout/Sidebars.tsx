@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, Archive, Calendar, History, PlusCircle, ShieldCheck, ExternalLink, LayoutDashboard, Layers } from 'lucide-react';
 import { ADMIN_MODULES } from '@/data/adminModules';
 import type { AdminModuleCategory } from '@/types/adminHub';
@@ -8,14 +8,14 @@ import { useEventModuleSettings } from '@/lib/moduleSettings';
 import { hrefs } from '@/lib/route';
 import { formatDate } from '@/lib/utils';
 import { AppShell, NavBrand, NavGroup, NavItem } from './AppShell';
+import { ModuleDisabledDialog } from './ModuleDisabledDialog';
 
-const GROUPS: AdminModuleCategory[] = ['Operations', 'Programming', 'Commercial', 'Logistics'];
-/** Kept at the foot of the panel, below the grouped areas. */
-const FOOT = ['badging-registration', 'other'];
+const GROUPS: AdminModuleCategory[] = ['Operations', 'Programming', 'Commercial', 'Logistics', 'General'];
 
 /** The panel inside an event: every area, grouped by category, with Overview on top. */
 export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> = ({ event, activeId }) => {
   const { notRequired } = useEventModuleSettings();
+  const [blocked, setBlocked] = useState<string | null>(null);
 
   const link = (id: string) => {
     const m = ADMIN_MODULES.find((x) => x.id === id);
@@ -31,6 +31,15 @@ export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> =
         // Not required is the more useful thing to say, so it wins over soon.
         tag={notRequired.has(id) ? 'Not required' : m.status === 'coming_soon' ? 'Soon' : undefined}
         dim={notRequired.has(id) || m.status === 'coming_soon'}
+        onClick={
+          notRequired.has(id)
+            ? (e) => {
+                // A module this event does not need: explain, and offer the way to turn it back on.
+                e.preventDefault();
+                setBlocked(m.title);
+              }
+            : undefined
+        }
         trailing={external ? <ExternalLink className="h-3 w-3 shrink-0 text-[#7c8791]" aria-label="Opens the expo floor" /> : undefined}
       />
     );
@@ -55,7 +64,7 @@ export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> =
 
       <NavItem href={hrefs.module(event.id, 'overview')} icon={LayoutDashboard} label="Overview" current={activeId === 'overview'} />
       {GROUPS.map((category) => {
-        const ids = ADMIN_MODULES.filter((m) => m.category === category && m.id !== 'overview' && !FOOT.includes(m.id)).map((m) => m.id);
+        const ids = ADMIN_MODULES.filter((m) => m.category === category && m.id !== 'overview').map((m) => m.id);
         if (ids.length === 0) return null;
         return (
           <div key={category} role="group" aria-label={category}>
@@ -64,7 +73,16 @@ export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> =
           </div>
         );
       })}
-      <div className="mt-auto border-t border-white/70 pt-2">{FOOT.map(link)}</div>
+      <ModuleDisabledDialog
+        moduleTitle={blocked}
+        onCancel={() => setBlocked(null)}
+        onEditModules={() => {
+          setBlocked(null);
+          const target = hrefs.eventModules(event.id);
+          if (window.location.hash === target) window.dispatchEvent(new HashChangeEvent('hashchange'));
+          else window.location.hash = target;
+        }}
+      />
     </>
   );
 };

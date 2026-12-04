@@ -64,6 +64,8 @@ export const hrefs = {
   new: '#/new',
   users: '#/users',
   hub: (eventId: string) => `#/hub/${enc(eventId)}`,
+  /** The Overview, opened on its "Modules for this event" section. */
+  eventModules: (eventId: string) => `#/hub/${enc(eventId)}/overview?modules`,
   module: (eventId: string, moduleId: string) => `#/hub/${enc(eventId)}/${enc(moduleId)}`,
   admin: (adminKey: string) => `#/admin/${enc(adminKey)}`,
   staff: (publicKey: string) => `#/event/${enc(publicKey)}`,
