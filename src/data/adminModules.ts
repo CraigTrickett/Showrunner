@@ -12,7 +12,7 @@ export const ADMIN_MODULES: AdminModuleItem[] = [
   { id: 'sponsorship', title: 'Sponsorship', subtitle: 'Sponsor packages & deliverables', iconName: 'BadgeDollarSign', status: 'coming_soon', category: 'Commercial' },
   { id: 'swag', title: 'Swag', subtitle: 'Promotional merchandise & inventory', iconName: 'Gift', status: 'coming_soon', category: 'Operations' },
   { id: 'keynote-general-session', title: 'Keynote / General Session', subtitle: 'Mainstage run-of-show & speakers', iconName: 'Mic', status: 'active', category: 'Programming' },
-  { id: 'schedule', title: 'Schedule', subtitle: 'Rooms, sessions & the agenda grid', iconName: 'CalendarRange', status: 'active', category: 'Programming' },
+  { id: 'schedule', title: 'Session Schedule', subtitle: 'Rooms, sessions & the agenda grid', iconName: 'CalendarRange', status: 'active', category: 'Programming' },
   { id: 'resources', title: 'Resources', subtitle: 'Links to the documents the team needs', iconName: 'FolderOpen', status: 'active', category: 'Logistics' },
   { id: 'social-event', title: 'Social Event', subtitle: 'Receptions, dinners & networking', iconName: 'PartyPopper', status: 'coming_soon', category: 'Programming' },
   { id: 'budget', title: 'Budget', subtitle: 'Approved budget, forecast & actual cost', iconName: 'Calculator', status: 'active', category: 'Commercial' },

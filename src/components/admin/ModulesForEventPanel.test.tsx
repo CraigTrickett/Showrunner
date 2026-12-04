@@ -35,7 +35,7 @@ describe('the Modules for this event panel', () => {
     const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
     expect(boxes).toHaveLength(REQUIRABLE_MODULES.length);
     expect(boxes.every((b) => b.checked)).toBe(true);
-    for (const title of ['Expo Booths', 'Key Stakeholders', 'Deadlines', 'Sponsorship', 'Swag', 'Keynote / General Session', 'Schedule', 'Resources', 'Social Event', 'Budget', 'Marketing', 'Badging & Registration', 'Catering & Hospitality', 'Other']) {
+    for (const title of ['Expo Booths', 'Key Stakeholders', 'Deadlines', 'Sponsorship', 'Swag', 'Keynote / General Session', 'Session Schedule', 'Resources', 'Social Event', 'Budget', 'Marketing', 'Badging & Registration', 'Catering & Hospitality', 'Other']) {
       expect(screen.getByRole('checkbox', { name: new RegExp(`^${title.replace(/[/&]/g, '.')}`) }), title).toBeTruthy();
     }
     expect(screen.queryByRole('checkbox', { name: /Overview/ })).toBeNull();

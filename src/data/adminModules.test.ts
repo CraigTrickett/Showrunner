@@ -12,7 +12,7 @@ describe('ADMIN_MODULES', () => {
     expect(titles).toContain('Sponsorship');
     expect(titles).toContain('Swag');
     expect(titles).toContain('Keynote / General Session');
-    expect(titles).toContain('Schedule');
+    expect(titles).toContain('Session Schedule');
     expect(titles).toContain('Resources');
     expect(titles).toContain('Social Event');
     expect(titles).toContain('Budget');

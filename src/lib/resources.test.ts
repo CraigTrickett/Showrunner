@@ -22,7 +22,7 @@ describe('categories are the hub modules', () => {
   });
   it('includes the modules that matter here, and leaves out Overview and Resources itself', () => {
     const titles = resourceCategories().map((c) => c.title);
-    for (const t of ['Budget', 'Schedule', 'Key Stakeholders', 'Badging & Registration', 'Keynote / General Session', 'Other']) expect(titles).toContain(t);
+    for (const t of ['Budget', 'Session Schedule', 'Key Stakeholders', 'Badging & Registration', 'Keynote / General Session', 'Other']) expect(titles).toContain(t);
     expect(titles).not.toContain('Overview');
     expect(titles).not.toContain('Resources');
   });

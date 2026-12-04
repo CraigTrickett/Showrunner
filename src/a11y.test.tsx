@@ -80,7 +80,7 @@ describe('areas with data in them', () => {
   it('schedule: agenda with sessions, the editor, sessions, rooms and day structure', async () => {
     const u = userEvent.setup();
     seedSchedule();
-    await open('#/hub/a/schedule', 'Schedule');
+    await open('#/hub/a/schedule', 'Session Schedule');
     await expectClean('schedule agenda');
     await u.click(screen.getByRole('button', { name: /^Waiting, internal/ }));
     await expectClean('schedule agenda with editor');

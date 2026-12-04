@@ -82,7 +82,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
   const groups = CATEGORY_ORDER.map((category) => ({ category, items: shown.filter((r) => r.module.category === category) })).filter((g) => g.items.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
+    <div className="mx-auto w-full max-w-[2000px] px-4 py-5 sm:px-6">
       <section ref={modalRef} tabIndex={-1} aria-labelledby="overview-modal-title" className="flex flex-col focus:outline-hidden">
         <div className="border-b border-[#e1e5ea] pb-4">
           <div className="flex items-start justify-between gap-4">
@@ -98,33 +98,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
         </div>
 
         <div className="flex-1 pt-4 space-y-4">
-                    <section aria-label="Event at a glance" className="rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-              <div>
-                <dt className="text-[11px] font-semibold text-[#5b6770]">Event starts</dt>
-                <dd className="mt-0.5 text-sm font-bold text-[#252a2e]">{formatDate(event.startDate) || 'Not set'}</dd>
-                {days !== null && (
-                  <dd className="text-[11px] text-[#5b6770]">{days > 0 ? `in ${days} ${days === 1 ? 'day' : 'days'}` : days === 0 ? 'today' : `${-days} ${days === -1 ? 'day' : 'days'} ago`}</dd>
-                )}
-              </div>
-              <div>
-                <dt className="text-[11px] font-semibold text-[#5b6770]">Areas needing attention</dt>
-                <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums" style={{ color: counts.needs_attention > 0 ? '#6e4600' : '#252a2e' }}>
-                  {counts.needs_attention}
-                </dd>
-                <dd className="text-[11px] text-[#5b6770]">of {rows.length}</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-semibold text-[#5b6770]">Open tasks</dt>
-                <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#252a2e]">{taskTotals.open}</dd>
-                <dd className="text-[11px] text-[#5b6770]">across the event</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-semibold text-[#5b6770]">Overdue tasks</dt>
-                <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums" style={{ color: taskTotals.overdue > 0 ? '#9e1b16' : '#252a2e' }}>
-                  {taskTotals.overdue}
-                </dd>
-              </div>
+          <section aria-label="Event at a glance">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Tile label="Event starts" value={formatDate(event.startDate) || 'Not set'} note={days === null ? undefined : days > 0 ? `in ${days} ${days === 1 ? 'day' : 'days'}` : days === 0 ? 'today' : `${-days} ${days === -1 ? 'day' : 'days'} ago`} />
+              <Tile label="Areas needing attention" value={String(counts.needs_attention)} note={`of ${rows.length}`} tone={counts.needs_attention > 0 ? 'warn' : undefined} mono />
+              <Tile label="Open tasks" value={String(taskTotals.open)} note="across the event" mono />
+              <Tile label="Overdue tasks" value={String(taskTotals.overdue)} tone={taskTotals.overdue > 0 ? 'bad' : undefined} mono />
             </dl>
           </section>
 
@@ -155,7 +134,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
               <h2 id={`ov-${group.category}`} className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#46535e]">
                 {group.category}
               </h2>
-              <ul className="divide-y divide-[#e7eaef] rounded border border-[#d8dce0] bg-white shadow-2xs">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {group.items.map(({ module, summary }) => (
                   <OverviewRow key={module.id} module={module} summary={summary} onOpen={() => onOpenModule(module.id)} />
                 ))}
@@ -172,7 +151,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
               <h2 id="ov-not-required" className="mb-1.5 text-base font-bold text-[#14284b]">
                 Not required for this event
               </h2>
-              <ul className="divide-y divide-[#e7eaef] rounded border border-[#d8dce0] bg-white shadow-2xs">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {skipped.map(({ module }) => (
                   <SkippedRow key={module.id} module={module} onOpen={() => onOpenModule(module.id)} />
                 ))}
@@ -185,22 +164,35 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ event, onBack, onOpe
   );
 };
 
+const Tile: React.FC<{ label: string; value: string; note?: string; tone?: 'warn' | 'bad'; mono?: boolean }> = ({ label, value, note, tone, mono }) => (
+  <div
+    className="rounded-xl border bg-white p-4 shadow-2xs"
+    style={{ borderColor: tone === 'bad' ? '#f2b8b5' : tone === 'warn' ? '#f1d68c' : '#e1e5ea', background: tone === 'bad' ? '#fdf2f2' : tone === 'warn' ? '#fffaf0' : '#fff' }}
+  >
+    <dt className="text-[11px] font-semibold text-[#5b6770]">{label}</dt>
+    <dd className={`mt-1 text-2xl font-bold ${mono ? 'font-mono tabular-nums' : ''}`} style={{ color: tone === 'bad' ? '#9e1b16' : tone === 'warn' ? '#6e4600' : '#252a2e' }}>
+      {value}
+    </dd>
+    {note && <dd className="text-[11px] text-[#5b6770]">{note}</dd>}
+  </div>
+);
+
+const cardClass = 'focus-ring group flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border bg-white p-4 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-[#0063a3] hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+
 const SkippedRow: React.FC<{ module: AdminModuleItem; onOpen: () => void }> = ({ module, onOpen }) => {
   const Icon = MODULE_ICONS[module.iconName] || Layers;
   return (
     <li>
-      <button type="button" onClick={onOpen} className="focus-ring group flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-[#f0f7fb]">
-        <span className="mt-0.5 shrink-0 rounded border border-[#f2b8b5] bg-[#fdecec] p-1.5 text-[#9e1b16]">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-[#252a2e]">{module.title}</span>
-            <span className="rounded border border-[#f2b8b5] bg-[#fdecec] px-1.5 py-0.5 text-[11px] font-semibold text-[#9e1b16]">Not required</span>
+      <button type="button" onClick={onOpen} className={`${cardClass} border-dashed border-[#d8dce0] bg-[#f8f9fa]`}>
+        <span className="flex items-center gap-2">
+          <span className="shrink-0 rounded-lg border border-[#f2b8b5] bg-[#fdecec] p-1.5 text-[#9e1b16]">
+            <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="mt-0.5 block text-xs text-[#46535e]">Data retained; excluded from event progress.</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#252a2e]">{module.title}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#9aa5ad] group-hover:text-[#0063a3]" aria-hidden="true" />
         </span>
-        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#9aa5ad] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0063a3] motion-reduce:transition-none" aria-hidden="true" />
+        <span className="w-fit rounded border border-[#f2b8b5] bg-[#fdecec] px-1.5 py-0.5 text-[11px] font-semibold text-[#9e1b16]">Not required</span>
+        <span className="text-xs text-[#46535e]">Data retained; excluded from event progress.</span>
       </button>
     </li>
   );
@@ -211,33 +203,31 @@ const OverviewRow: React.FC<{ module: AdminModuleItem; summary: ModuleSummary; o
   const style = STATE_STYLE[summary.state];
   return (
     <li>
-      <button type="button" onClick={onOpen} className="focus-ring group flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-[#f0f7fb]">
-        <span className="mt-0.5 shrink-0 rounded border border-[#b9dcf0] bg-[#e5f2f8] p-1.5 text-[#0063a3]">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-[#252a2e]">{module.title}</span>
-            <span className="rounded border px-1.5 py-0.5 text-[11px] font-semibold" style={{ color: style.text, background: style.bg, borderColor: style.border }}>
-              {style.label}
-            </span>
+      <button type="button" onClick={onOpen} className={cardClass} style={{ borderColor: summary.state === 'needs_attention' ? style.border : '#e1e5ea', borderTop: `3px solid ${style.text}` }}>
+        <span className="flex items-center gap-2">
+          <span className="shrink-0 rounded-lg border border-[#b9dcf0] bg-[#e5f2f8] p-1.5 text-[#0063a3]">
+            <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="mt-0.5 block text-xs text-[#46535e]">{summary.headline}</span>
-          {summary.attention.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5">
-              {summary.attention.map((a) => (
-                <li key={a.label} className="flex items-start gap-1.5 text-xs" style={{ color: a.severity === 'critical' ? '#9e1b16' : '#6e4600' }}>
-                  {a.severity === 'critical' ? <OctagonAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  <span>
-                    <span className="sr-only">{a.severity === 'critical' ? 'Critical: ' : 'Warning: '}</span>
-                    {a.label}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#252a2e]">{module.title}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#9aa5ad] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0063a3] motion-reduce:transition-none" aria-hidden="true" />
         </span>
-        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#9aa5ad] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0063a3] motion-reduce:transition-none" aria-hidden="true" />
+        <span className="w-fit rounded border px-1.5 py-0.5 text-[11px] font-semibold" style={{ color: style.text, background: style.bg, borderColor: style.border }}>
+          {style.label}
+        </span>
+        <span className="text-xs text-[#46535e]">{summary.headline}</span>
+        {summary.attention.length > 0 && (
+          <ul className="space-y-0.5">
+            {summary.attention.map((a) => (
+              <li key={a.label} className="flex items-start gap-1.5 text-xs" style={{ color: a.severity === 'critical' ? '#9e1b16' : '#6e4600' }}>
+                {a.severity === 'critical' ? <OctagonAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                <span>
+                  <span className="sr-only">{a.severity === 'critical' ? 'Critical: ' : 'Warning: '}</span>
+                  {a.label}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </button>
     </li>
   );

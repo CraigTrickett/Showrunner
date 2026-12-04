@@ -192,7 +192,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStake
     <>
       <ListHeader
         icon={CalendarRange}
-        title="Schedule"
+        title="Session Schedule"
         actions={
           <button
             type="button"
