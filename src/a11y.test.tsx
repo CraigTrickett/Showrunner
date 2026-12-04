@@ -85,7 +85,7 @@ describe('areas with data in them', () => {
     await u.click(screen.getByRole('button', { name: /^Waiting, internal/ }));
     await expectClean('schedule agenda with editor');
     for (const tab of [/^Sessions/, /^Rooms/, /^Days/]) {
-      await u.click(screen.getByRole('tab', { name: tab }));
+      await u.click(within(screen.getByRole('group', { name: 'Session Schedule' })).getByRole('link', { name: tab }));
       await expectClean(`schedule ${tab}`);
     }
   }, 60000);

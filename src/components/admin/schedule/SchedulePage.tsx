@@ -11,10 +11,11 @@ import {
 } from '@/lib/schedule';
 import type { PlacementTarget, ScheduleContext, SessionInput, Warning } from '@/lib/schedule';
 import { usePageFocus } from '@/lib/hooks';
+import { hrefs, scheduleViewFromHash } from '@/lib/route';
 import { useModuleData } from '@/lib/useModuleData';
 import { SaveStatus } from '@/components/common/SaveStatus';
 import { toast } from '@/components/common/Toast';
-import { ListHeader, SplitPane, VerticalTabs } from '@/components/layout/SplitPane';
+import { ListHeader, SplitPane } from '@/components/layout/SplitPane';
 import { AgendaPanel } from './AgendaPanel';
 import { DayStructurePanel } from './DayStructurePanel';
 import { RoomsPanel } from './RoomsPanel';
@@ -52,7 +53,31 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStake
     [keynoteSessions, stakeholders, days, eventHours]
   );
 
-  const [tab, setTab] = useState<Tab>(data.rooms.length === 0 ? 'rooms' : 'agenda');
+  const [tab, setTabState] = useState<Tab>(() => scheduleViewFromHash(window.location.hash) ?? (data.rooms.length === 0 ? 'rooms' : 'agenda'));
+  // The navigation panel names the part being shown in the address, so it can highlight it and link to it.
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    if (scheduleViewFromHash(window.location.hash) !== next) {
+      window.history.replaceState(null, '', hrefs.scheduleView(event.id, next));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+  };
+  useEffect(() => {
+    const onHash = () => {
+      const v = scheduleViewFromHash(window.location.hash);
+      if (v) {
+        setTabState(v);
+        // On a narrow screen the list is all that shows, so a view with no sessions list needs the detail.
+        if (v !== 'sessions') setShowDetail(true);
+      }
+    };
+    onHash();
+    window.addEventListener('hashchange', onHash);
+    if (!scheduleViewFromHash(window.location.hash)) window.history.replaceState(null, '', hrefs.scheduleView(event.id, tab));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return () => window.removeEventListener('hashchange', onHash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removed, setRemoved] = useState<ScheduleSession | null>(null);
   const [showDetail, setShowDetail] = useState(false);
@@ -168,18 +193,6 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStake
   );
 
   const selected = data.sessions.find((s) => s.id === selectedId) ?? null;
-  const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'agenda', label: 'Agenda', count: data.sessions.filter((s) => s.date && s.startTime).length },
-    { id: 'sessions', label: 'Sessions', count: data.sessions.length },
-    { id: 'rooms', label: 'Rooms', count: data.rooms.length },
-    { id: 'day', label: 'Days', count: Object.values(data.dayBlocks).reduce((n, b) => n + b.length, 0) },
-  ];
-
-  const changeTab = (id: string) => {
-    setTab(id as Tab);
-    // On a narrow screen the list is all that shows, so a tab with no sessions list needs the detail.
-    if (id !== 'sessions') setShowDetail(true);
-  };
   const pick = (id: string | null) => {
     setSelectedId(id);
     if (id) {
@@ -209,9 +222,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ event, onManageStake
           </button>
         }
         status={<SaveStatus state={saveState} />}
-      >
-        <VerticalTabs label="Schedule" value={tab} options={tabs} onChange={changeTab} />
-      </ListHeader>
+      />
       <SessionList data={data} selectedId={selectedId} onSelect={pick} />
       {removed && (
         <div role="status" className="m-2 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-[#e1e5ea] bg-white px-3 py-2 text-xs text-[#252a2e] animate-[rise-in_220ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none">

@@ -56,6 +56,15 @@ export function parseRoute(hash: string): Route {
   }
 }
 
+export type ScheduleView = 'agenda' | 'sessions' | 'rooms' | 'day';
+const SCHEDULE_VIEWS: ScheduleView[] = ['agenda', 'sessions', 'rooms', 'day'];
+
+/** The part of Session Schedule named in the address, if any. */
+export function scheduleViewFromHash(hash: string): ScheduleView | null {
+  const m = /[?&]view=([a-z]+)/.exec(hash || '');
+  return m && (SCHEDULE_VIEWS as string[]).includes(m[1]) ? (m[1] as ScheduleView) : null;
+}
+
 const enc = encodeURIComponent;
 
 export const hrefs = {
@@ -66,6 +75,8 @@ export const hrefs = {
   hub: (eventId: string) => `#/hub/${enc(eventId)}`,
   /** The Overview, opened on its "Modules for this event" section. */
   eventModules: (eventId: string) => `#/hub/${enc(eventId)}/overview?modules`,
+  /** One part of Session Schedule: the finished agenda, or one of the three setup lists. */
+  scheduleView: (eventId: string, view: ScheduleView) => `#/hub/${enc(eventId)}/schedule?view=${view}`,
   module: (eventId: string, moduleId: string) => `#/hub/${enc(eventId)}/${enc(moduleId)}`,
   admin: (adminKey: string) => `#/admin/${enc(adminKey)}`,
   staff: (publicKey: string) => `#/event/${enc(publicKey)}`,

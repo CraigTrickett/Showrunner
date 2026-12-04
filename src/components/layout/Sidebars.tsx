@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Archive, Calendar, History, PlusCircle, ShieldCheck, ExternalLink, LayoutDashboard, Layers } from 'lucide-react';
 import { ADMIN_MODULES } from '@/data/adminModules';
 import type { AdminModuleCategory } from '@/types/adminHub';
 import type { EventConfig } from '@/types';
 import { MODULE_ICONS } from '@/components/admin/moduleIcons';
 import { useEventModuleSettings } from '@/lib/moduleSettings';
-import { hrefs } from '@/lib/route';
+import { hrefs, scheduleViewFromHash, type ScheduleView } from '@/lib/route';
 import { formatDate } from '@/lib/utils';
 import { AppShell, NavBrand, NavGroup, NavItem } from './AppShell';
 import { ModuleDisabledDialog } from './ModuleDisabledDialog';
@@ -69,7 +69,12 @@ export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> =
         return (
           <div key={category} role="group" aria-label={category}>
             <NavGroup label={category} />
-            {ids.map(link)}
+            {ids.map((id) => (
+              <React.Fragment key={id}>
+                {link(id)}
+                {id === 'schedule' && activeId === 'schedule' && !notRequired.has(id) && <ScheduleSubNav eventId={event.id} />}
+              </React.Fragment>
+            ))}
           </div>
         );
       })}
@@ -84,6 +89,37 @@ export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> =
         }}
       />
     </>
+  );
+};
+
+/** Under Session Schedule: viewing the agenda is one entry, building it is three more under "Setup". */
+const ScheduleSubNav: React.FC<{ eventId: string }> = ({ eventId }) => {
+  const [view, setView] = useState<ScheduleView | null>(() => scheduleViewFromHash(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setView(scheduleViewFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const item = (id: ScheduleView, label: string, indent: string) => (
+    <a
+      key={id}
+      href={hrefs.scheduleView(eventId, id)}
+      aria-current={view === id ? 'page' : undefined}
+      className={`focus-ring mb-0.5 block rounded-lg py-1 pr-2 text-[13px] ${indent} ${
+        view === id ? 'bg-[#0063a3]/10 font-semibold text-[#004f83]' : 'font-medium text-[#252a2e] hover:bg-white/60'
+      }`}
+    >
+      {label}
+    </a>
+  );
+  return (
+    <div role="group" aria-label="Session Schedule" className="mb-1 ml-4 border-l border-[#c9d6e2] pl-1">
+      {item('agenda', 'View Agenda', 'pl-2.5')}
+      <p className="px-2.5 pb-0.5 pt-1.5 text-[11px] font-semibold text-[#5b6770]">Setup</p>
+      {item('sessions', 'Sessions', 'pl-4')}
+      {item('rooms', 'Rooms', 'pl-4')}
+      {item('day', 'Days', 'pl-4')}
+    </div>
   );
 };
 

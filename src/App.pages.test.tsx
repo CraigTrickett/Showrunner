@@ -276,3 +276,20 @@ describe('the All Events page sections', () => {
     expect(newLink.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('Session Schedule navigation', () => {
+  it('lists View Agenda and, under Setup, Sessions, Rooms and Days, and switches the view', async () => {
+    const u = userEvent.setup();
+    fb.events = [makeEvent('a', 'Alpha Summit')];
+    window.location.hash = '#/hub/a/schedule';
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Session Schedule' });
+    const group = within(screen.getByRole('group', { name: 'Session Schedule' }));
+    expect(group.getAllByRole('link').map((l) => l.textContent)).toEqual(['View Agenda', 'Sessions', 'Rooms', 'Days']);
+    await u.click(group.getByRole('link', { name: 'Rooms' }));
+    expect(window.location.hash).toBe('#/hub/a/schedule?view=rooms');
+    expect(group.getByRole('link', { name: 'Rooms' }).getAttribute('aria-current')).toBe('page');
+    await u.click(group.getByRole('link', { name: 'View Agenda' }));
+    expect(group.getByRole('link', { name: 'View Agenda' }).getAttribute('aria-current')).toBe('page');
+  });
+});
