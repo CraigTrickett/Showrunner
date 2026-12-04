@@ -1,6 +1,7 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
 import { clearLocalData } from '@/lib/storage';
+import { isChunkLoadError } from '@/lib/lazyWithRetry';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -34,7 +35,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleReload = () => {
-    window.location.reload();
+    (this.props.onReload ?? (() => window.location.reload()))();
   };
 
   handleResetStorage = () => {
@@ -50,6 +51,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   render() {
+    if (this.state.hasError && isChunkLoadError(this.state.error)) {
+      // A newer version has been published since this page was opened: its files have moved on. Reloading fixes it.
+      return (
+        <div className="min-h-screen bg-[#f1f3f6] text-[#252a2e] flex items-center justify-center p-6">
+          <div role="alert" className="max-w-md w-full bg-white border border-[#d8dce0] rounded shadow-modus-3 p-6 sm:p-8 space-y-5">
+            <div>
+              <h1 className="text-xl font-bold text-[#252a2e] tracking-tight">Showrunner has been updated</h1>
+              <p className="text-xs text-[#46535e] mt-1">This page was opened before the latest version was published. Reload it to carry on. Nothing you have saved is lost.</p>
+            </div>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="focus-ring w-full px-4 py-2.5 bg-[#0063a3] hover:bg-[#005084] text-white text-xs font-bold rounded flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <span>Reload page</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#f1f3f6] text-[#252a2e] flex items-center justify-center p-6">
@@ -101,7 +124,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 type="button"
                 onClick={this.handleResetStorage}
                 className="focus-ring w-full sm:w-auto px-4 py-2.5 bg-[#fdf3f2] hover:bg-[#fce5e4] border border-[#f5b5b2] text-[#da3832] text-xs font-semibold rounded flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
-                title="Wipes local state and re-seeds clean demo schedule"
+                title="Clears everything this app keeps on this device. Anything shared comes back from the database."
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset cache</span>

@@ -1,16 +1,17 @@
-import React, { lazy } from 'react';
+import React, {} from 'react';
 import type { EventConfig } from '@/types';
 import { ADMIN_MODULES } from '@/data/adminModules';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
 
 // Each screen is loaded when its page is first opened, so the rest of the app stays small.
-const KeyStakeholdersPage = lazy(() => import('./KeyStakeholdersPage').then((m) => ({ default: m.KeyStakeholdersPage })));
-const KeynotePage = lazy(() => import('./KeynotePage').then((m) => ({ default: m.KeynotePage })));
-const BudgetPage = lazy(() => import('./budget/BudgetPage').then((m) => ({ default: m.BudgetPage })));
-const ModuleWorkspacePage = lazy(() => import('./ModuleWorkspacePage').then((m) => ({ default: m.ModuleWorkspacePage })));
-const OtherPage = lazy(() => import('./other/OtherPage').then((m) => ({ default: m.OtherPage })));
-const OverviewPage = lazy(() => import('./overview/OverviewPage').then((m) => ({ default: m.OverviewPage })));
-const ResourcesPage = lazy(() => import('./resources/ResourcesPage').then((m) => ({ default: m.ResourcesPage })));
-const SchedulePage = lazy(() => import('./schedule/SchedulePage').then((m) => ({ default: m.SchedulePage })));
+const KeyStakeholdersPage = lazyWithRetry(() => import('./KeyStakeholdersPage').then((m) => ({ default: m.KeyStakeholdersPage })));
+const KeynotePage = lazyWithRetry(() => import('./KeynotePage').then((m) => ({ default: m.KeynotePage })));
+const BudgetPage = lazyWithRetry(() => import('./budget/BudgetPage').then((m) => ({ default: m.BudgetPage })));
+const ModuleWorkspacePage = lazyWithRetry(() => import('./ModuleWorkspacePage').then((m) => ({ default: m.ModuleWorkspacePage })));
+const OtherPage = lazyWithRetry(() => import('./other/OtherPage').then((m) => ({ default: m.OtherPage })));
+const OverviewPage = lazyWithRetry(() => import('./overview/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const ResourcesPage = lazyWithRetry(() => import('./resources/ResourcesPage').then((m) => ({ default: m.ResourcesPage })));
+const SchedulePage = lazyWithRetry(() => import('./schedule/SchedulePage').then((m) => ({ default: m.SchedulePage })));
 
 export interface ModuleScreenProps {
   event: EventConfig;

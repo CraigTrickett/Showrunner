@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { AdminLogin } from '@/components/admin/AdminLogin';
@@ -13,15 +13,16 @@ import { ensurePublicLinks, isFirebaseConfigured, retryAdminCheck, subscribeToAd
 import type { AdminAuthStatus } from '@/lib/firebase';
 import { hrefs, isAdminOnlyRoute, parseRoute } from '@/lib/route';
 import type { Route } from '@/lib/route';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
 
 // Pages load when they are first visited, so the staff page, for example, does not carry the admin screens.
-const HubPage = lazy(() => import('@/components/home/HubPage').then((m) => ({ default: m.HubPage })));
-const EventsPage = lazy(() => import('@/components/home/EventsPage').then((m) => ({ default: m.EventsPage })));
-const ModulePage = lazy(() => import('@/components/admin/ModulePage').then((m) => ({ default: m.ModulePage })));
-const UserManagerPage = lazy(() => import('@/components/admin/UserManagerPage').then((m) => ({ default: m.UserManagerPage })));
-const CreateEventWizard = lazy(() => import('@/components/wizard/CreateEventWizard').then((m) => ({ default: m.CreateEventWizard })));
-const AdminDashboard = lazy(() => import('@/components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
-const StaffShiftPicker = lazy(() => import('@/components/staff/StaffShiftPicker').then((m) => ({ default: m.StaffShiftPicker })));
+const HubPage = lazyWithRetry(() => import('@/components/home/HubPage').then((m) => ({ default: m.HubPage })));
+const EventsPage = lazyWithRetry(() => import('@/components/home/EventsPage').then((m) => ({ default: m.EventsPage })));
+const ModulePage = lazyWithRetry(() => import('@/components/admin/ModulePage').then((m) => ({ default: m.ModulePage })));
+const UserManagerPage = lazyWithRetry(() => import('@/components/admin/UserManagerPage').then((m) => ({ default: m.UserManagerPage })));
+const CreateEventWizard = lazyWithRetry(() => import('@/components/wizard/CreateEventWizard').then((m) => ({ default: m.CreateEventWizard })));
+const AdminDashboard = lazyWithRetry(() => import('@/components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const StaffShiftPicker = lazyWithRetry(() => import('@/components/staff/StaffShiftPicker').then((m) => ({ default: m.StaffShiftPicker })));
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));

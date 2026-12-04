@@ -83,6 +83,21 @@ describe('the menu', () => {
     expect(sponsorship.getAttribute('href')).toBe('#/hub/a/sponsorship'); // its data stays available
   });
 
+  it('the blue icon turns red on a card that is not required, and the faint icon behind it too', async () => {
+    const u = userEvent.setup();
+    await menu();
+    const tile = (title: string) => card(title).querySelector('.glass-card__layer span.rounded-xl') as HTMLElement;
+    expect(tile('Sponsorship').className).toContain('bg-[#0063a3]');
+    expect(card('Sponsorship').className).not.toContain('glass-card--off');
+    await markNotRequired(u, 'Sponsorship');
+    expect(tile('Sponsorship').className).toContain('bg-[#b3261e]');
+    expect(tile('Sponsorship').className).not.toContain('bg-[#0063a3]');
+    expect(card('Sponsorship').className).toContain('glass-card--off');
+    expect(tile('Budget').className).toContain('bg-[#0063a3]'); // the others stay blue
+    await u.click(screen.getByRole('checkbox', { name: /^Sponsorship/ }));
+    expect(tile('Sponsorship').className).toContain('bg-[#0063a3]'); // and it goes back
+  });
+
   it('Not required wins over Not built yet on a card that is both', async () => {
     const u = userEvent.setup();
     await menu();

@@ -178,7 +178,7 @@ export const KeyStakeholdersPage: React.FC<KeyStakeholdersPageProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby="stakeholders-modal-title" className="flex flex-col rounded border border-[#d8dce0] bg-white shadow-xs focus:outline-hidden">
+      <section ref={modalRef} tabIndex={-1} aria-labelledby="stakeholders-modal-title" className="flex flex-col glass-panel focus:outline-hidden">
         {/* Header */}
         <div className="p-5 border-b border-[#d8dce0] bg-[#f8f9fa]">
           <div className="flex items-start justify-between gap-4">

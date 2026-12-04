@@ -120,6 +120,35 @@ describe('a dialog', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
   });
 
+  it('returns focus to the opener even when a field in the dialog took the focus itself with autoFocus', async () => {
+    const u = userEvent.setup();
+    const Auto: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+      const ref = useModalA11y(true, onClose);
+      return (
+        <div ref={ref} tabIndex={-1} role="dialog" aria-label="Auto">
+          <input aria-label="Name" autoFocus />
+          <button type="button" onClick={onClose}>Done</button>
+        </div>
+      );
+    };
+    const Host: React.FC = () => {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Open it</button>
+          {open && <Auto onClose={() => setOpen(false)} />}
+        </div>
+      );
+    };
+    render(<Host />);
+    const opener = screen.getByRole('button', { name: 'Open it' });
+    await u.click(opener);
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    await u.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('a dialog with nothing focusable keeps focus on itself', async () => {
     const u = userEvent.setup();
     const Empty: React.FC = () => {

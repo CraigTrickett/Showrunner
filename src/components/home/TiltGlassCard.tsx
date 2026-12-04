@@ -73,13 +73,13 @@ export const TiltGlassCard: React.FC<TiltGlassCardProps> = ({ href, icon: Icon, 
 
   return (
     <div ref={containerRef} className="tilt-container">
-      <a ref={cardRef} href={href} draggable={false} className="glass-card group" onPointerEnter={onPointer} onPointerMove={onPointer} onPointerLeave={reset} onPointerCancel={reset} onBlur={reset}>
+      <a ref={cardRef} href={href} draggable={false} className={`glass-card group${tagTone === 'warning' ? ' glass-card--off' : ''}`} onPointerEnter={onPointer} onPointerMove={onPointer} onPointerLeave={reset} onPointerCancel={reset} onBlur={reset}>
         <span className="glass-card__reflection" aria-hidden="true" />
         <span className="glass-card__mark glass-card__layer" style={{ ['--k' as string]: 0.2, ['--s' as string]: 1.075 }} aria-hidden="true">
           <Icon className="h-28 w-28" strokeWidth={1.25} />
         </span>
         <div className="glass-card__layer pointer-events-none flex items-start justify-between gap-2" style={{ ['--k' as string]: -1.3 }}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0063a3] text-white shadow-xs">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-xs ${tagTone === 'warning' ? 'bg-[#b3261e]' : 'bg-[#0063a3]'}`}>
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
           {tag && <span className={`rounded-full border border-white/70 bg-white/60 px-2 py-0.5 text-[10px] font-semibold ${tagTone === 'warning' ? 'text-[#9e1b16]' : 'text-[#3a4a58]'}`}>{tag}</span>}

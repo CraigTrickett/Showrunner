@@ -1,16 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, ExternalLink, History, Loader2, MapPin, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Clock, Copy, ExternalLink, History, Loader2, MapPin, Plus, Search, Trash2, Users } from 'lucide-react';
 import { deleteEventRemote } from '@/lib/firebase';
 import { storage } from '@/lib/storage';
 import { formatDate } from '@/lib/utils';
 import { toast } from '@/components/common/Toast';
 import type { EventConfig } from '@/types';
 import { useEvents } from './useEvents';
+import { DuplicateEventDialog } from './DuplicateEventDialog';
+import { hrefs } from '@/lib/route';
 
 export const EventsPage: React.FC = () => {
   const { events, loading, failed, retry, remove } = useEvents();
   const [query, setQuery] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicating, setDuplicating] = useState<EventConfig | null>(null);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -127,6 +130,16 @@ export const EventsPage: React.FC = () => {
                 </a>
                 <button
                   type="button"
+                  onClick={() => setDuplicating(evt)}
+                  aria-label={`Create a new event based on ${evt.title}`}
+                  title="Start a new event from this one"
+                  className="focus-ring flex cursor-pointer items-center gap-1 rounded border border-[#d8dce0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2f3d] hover:border-[#0063a3] hover:text-[#0063a3]"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Duplicate</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleDelete(evt)}
                   disabled={deletingId === evt.id}
                   aria-label={`Delete ${evt.title}`}
@@ -145,6 +158,19 @@ export const EventsPage: React.FC = () => {
         <ExternalLink className="h-3 w-3 shrink-0 text-[#0063a3]" aria-hidden="true" />
         <span>Staff claim shifts via their public link without signing in.</span>
       </p>
+      {duplicating && (
+        <DuplicateEventDialog
+          source={duplicating}
+          onClose={() => setDuplicating(null)}
+          onCreated={(result) => {
+            toast.success(`"${duplicating.title}" was used to start the new event.`);
+            if (result.rosterUnreadable) toast.info('The staff names could not be read, so they were not copied.');
+            if (result.notShared.length > 0) toast.info('Some information was saved on this device only. Open the event while online to share it.');
+            setDuplicating(null);
+            window.location.hash = hrefs.hub(result.eventId);
+          }}
+        />
+      )}
     </div>
   );
 };
