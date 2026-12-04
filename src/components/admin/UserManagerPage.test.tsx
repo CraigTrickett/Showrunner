@@ -148,7 +148,8 @@ describe('sending the invitation again', () => {
     await u.click(screen.getByRole('button', { name: 'Close the invitation' }));
 
     await u.click(await screen.findByRole('button', { name: 'Revoke admin access for again@example.com' }));
-    await u.click(await screen.findByRole('button', { name: /^(Confirm|Revoke)/ })); // the confirmation replaces the row's button
+    const confirmRow = screen.getByText('Revoke access?').closest('tr') as HTMLElement;
+    await u.click(within(confirmRow).getByRole('button', { name: /^(Confirm|Revoke)/ })); // the confirmation replaces the row's button
     await screen.findByText('No one else has admin access yet.');
 
     // The account exists now, so the server says it was not created. No automatic link, but one is a click away.
@@ -275,6 +276,84 @@ describe('a link made in AI Studio\'s private preview', () => {
     await open();
     await grant(u, 'new@example.com');
     await screen.findByLabelText('Published app address');
+    expect(describeViolations(await runAxe())).toBe('');
+  });
+});
+
+
+describe('the buttons in each row', () => {
+  const rowOf = (who: RegExp | string) =>
+    screen.getByRole('rowheader', { name: typeof who === 'string' ? new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) : who }).closest('tr') as HTMLElement;
+
+  it('every row has Send invite and Revoke side by side, in that order, with no text left over', async () => {
+    admins = [{ email: 'later@example.com', addedBy: ME, addedAt: '2026-10-16T09:00:00.000Z' }];
+    await open();
+    for (const who of [ME, 'craigtrickett@gmail.com', 'later@example.com']) {
+      const buttons = within(rowOf(who)).getAllByRole('button');
+      expect(buttons.map((b) => b.textContent)).toEqual(['Send invite', 'Revoke']);
+    }
+    expect(document.body.textContent).not.toMatch(/Cannot be revoked|You cannot revoke yourself/);
+  });
+
+  it('an owner\'s Revoke is greyed out, says why, and does nothing when pressed', async () => {
+    const u = userEvent.setup();
+    await open();
+    const revoke = within(rowOf(ME)).getByRole('button', { name: /Revoke admin access for/ });
+    expect(revoke.getAttribute('aria-disabled')).toBe('true');
+    expect(revoke.getAttribute('title')).toBe('Owners cannot be revoked.');
+    expect(revoke.getAttribute('aria-label')).toContain('Owners cannot be revoked.');
+    expect(revoke.className).toContain('cursor-not-allowed');
+    await u.click(revoke);
+    expect(screen.queryByText('Revoke access?')).toBeNull();
+    expect(api.revoke).not.toHaveBeenCalled();
+  });
+
+  it('can still be reached from the keyboard, so the reason can be read', async () => {
+    const u = userEvent.setup();
+    await open();
+    const row = rowOf(ME);
+    await u.tab();
+    const stops: string[] = [];
+    for (let i = 0; i < 12 && !stops.includes('revoke'); i++) {
+      if (row.contains(document.activeElement) && /^Revoke/.test((document.activeElement as HTMLElement).textContent || '')) stops.push('revoke');
+      else await u.tab();
+    }
+    expect(stops).toContain('revoke');
+  });
+
+  it('your own row, if you are a granted admin, gets a disabled Revoke too', async () => {
+    admins = [{ email: 'me@example.com', addedBy: 'x', addedAt: '2026-10-16T09:00:00.000Z' }];
+    render(<><UserManagerPage currentEmail="me@example.com" /><ToastContainer /></>);
+    await screen.findAllByText('Owner');
+    const revoke = within(rowOf(/me@example.com/)).getByRole('button', { name: /Revoke admin access for/ });
+    expect(revoke.getAttribute('aria-disabled')).toBe('true');
+    expect(revoke.getAttribute('title')).toBe('You cannot revoke your own access.');
+  });
+
+  it('a real Revoke still works, and the other people\'s rows are unaffected', async () => {
+    const u = userEvent.setup();
+    admins = [{ email: 'later@example.com', addedBy: ME, addedAt: '2026-10-16T09:00:00.000Z' }];
+    await open();
+    const revoke = within(rowOf('later@example.com')).getByRole('button', { name: 'Revoke admin access for later@example.com' });
+    expect(revoke.getAttribute('aria-disabled')).toBeNull();
+    await u.click(revoke);
+    expect(await screen.findByText('Revoke access?')).toBeTruthy();
+  });
+
+  it('all the Revoke buttons, enabled or not, and all the Send invite buttons, are the same size, so the columns line up', async () => {
+    admins = [{ email: 'later@example.com', addedBy: ME, addedAt: '2026-10-16T09:00:00.000Z' }];
+    await open();
+    const size = (b: HTMLElement) => b.className.split(' ').filter((c) => /^(min-w|px|py)-|^text-\[11px\]$/.test(c)).sort().join(' ');
+    const revokes = screen.getAllByRole('button', { name: /^Revoke admin access for/ });
+    const invites = screen.getAllByRole('button', { name: /^Send an invitation to/ });
+    expect(revokes.length).toBe(3);
+    expect(new Set(revokes.map(size)).size).toBe(1);
+    expect(new Set(invites.map(size)).size).toBe(1);
+  });
+
+  it('has no axe violations with the disabled buttons', async () => {
+    admins = [{ email: 'later@example.com', addedBy: ME, addedAt: '2026-10-16T09:00:00.000Z' }];
+    await open();
     expect(describeViolations(await runAxe())).toBe('');
   });
 });

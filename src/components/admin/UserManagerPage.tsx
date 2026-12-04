@@ -120,20 +120,35 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
     await refresh();
   };
 
+  // Revoke is always in the row, so the buttons line up. Where it cannot be used it is greyed out, and says why.
+  // aria-disabled (not disabled) keeps it reachable by keyboard, so the reason can be read.
+  const unavailableRevoke = (address: string, reason: string) => (
+    <button
+      type="button"
+      aria-disabled="true"
+      title={reason}
+      aria-label={`Revoke admin access for ${address}. ${reason}`}
+      onClick={(e) => e.preventDefault()}
+      className="focus-ring inline-flex min-w-[4.5rem] cursor-not-allowed items-center justify-center rounded border border-[#e1e5ea] bg-[#f4f6f8] px-2.5 py-1 text-[11px] font-semibold text-[#9aa5ad]"
+    >
+      Revoke
+    </button>
+  );
+
   const inviteButton = (address: string) => (
     <button
       type="button"
       disabled={inviting !== null}
       onClick={() => makeInvite(address)}
       aria-label={`Send an invitation to ${address}`}
-      className="focus-ring inline-flex min-w-[5.5rem] cursor-pointer items-center justify-center rounded border border-[#0063a3] px-2 py-0.5 text-[11px] font-semibold text-[#0063a3] hover:bg-[#e5f2f8] disabled:cursor-default disabled:opacity-60"
+      className="focus-ring inline-flex min-w-[5.75rem] cursor-pointer items-center justify-center rounded border border-[#0063a3] px-2.5 py-1 text-[11px] font-semibold text-[#0063a3] hover:bg-[#e5f2f8] disabled:cursor-default disabled:opacity-60"
     >
       {inviting === address ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : 'Send invite'}
     </button>
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
+    <div className="mx-auto w-full max-w-4xl px-4 py-5 sm:px-6">
       <section ref={modalRef} tabIndex={-1} aria-labelledby={`${uid}-title`} className="flex flex-col focus:outline-hidden">
         <div className="flex items-start gap-3.5 border-b border-[#e1e5ea] pb-4">
           <div>
@@ -290,9 +305,9 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                       </td>
                       <td className="px-3 py-2 text-[#5b6770]">&ndash;</td>
                       <td className="px-3 py-2 text-right">
-                        <span className="inline-flex items-center justify-end gap-2">
+                        <span className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
                           {inviteButton(owner)}
-                          <span className="text-[11px] text-[#5b6770]">Cannot be revoked</span>
+                          {unavailableRevoke(owner, 'Owners cannot be revoked.')}
                         </span>
                       </td>
                     </tr>
@@ -313,10 +328,10 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                           {a.addedBy && <span className="block text-[11px] text-[#5b6770]">by {a.addedBy}</span>}
                         </td>
                         <td className="px-3 py-2 text-right">
-                          <span className="inline-flex items-center justify-end gap-2">
+                          <span className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
                           {confirming !== a.email && inviteButton(a.email)}
                           {self ? (
-                            <span className="text-[11px] text-[#5b6770]">You cannot revoke yourself</span>
+                            unavailableRevoke(a.email, 'You cannot revoke your own access.')
                           ) : confirming === a.email ? (
                             <span className="inline-flex items-center gap-1.5">
                               <span className="text-[11px] font-semibold text-[#252a2e]">Revoke access?</span>
@@ -328,7 +343,7 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
                               </button>
                             </span>
                           ) : (
-                            <button type="button" onClick={() => setConfirming(a.email)} className="focus-ring cursor-pointer rounded border border-[#f2b8b5] px-2 py-1 text-[11px] font-semibold text-[#9e1b16] hover:bg-[#fdecec]" aria-label={`Revoke admin access for ${a.email}`}>
+                            <button type="button" onClick={() => setConfirming(a.email)} className="focus-ring inline-flex min-w-[4.5rem] cursor-pointer items-center justify-center rounded border border-[#f2b8b5] px-2.5 py-1 text-[11px] font-semibold text-[#9e1b16] hover:bg-[#fdecec]" aria-label={`Revoke admin access for ${a.email}`}>
                               Revoke
                             </button>
                           )}

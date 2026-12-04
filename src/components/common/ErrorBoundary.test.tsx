@@ -66,3 +66,51 @@ describe('the error screen', () => {
     expect(Object.keys(localStorage).filter((k) => k.includes('keynote'))).toEqual([]);
   });
 });
+
+
+describe('the error screen after a new release', () => {
+  const Stale: React.FC = () => {
+    throw new TypeError('Failed to fetch dynamically imported module: https://theshowrunner.ai.studio/assets/EventsPage-UqueSNOS.js');
+  };
+
+  it('says the app has been updated, in plain words, and offers only the thing that fixes it', () => {
+    render(<ErrorBoundary><Stale /></ErrorBoundary>);
+    expect(screen.getByRole('heading', { name: 'Showrunner has been updated' })).toBeTruthy();
+    expect(screen.getByText(/Nothing you have saved is lost/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reset cache/ })).toBeNull();
+  });
+
+  it('does not show the technical message or a file name', () => {
+    render(<ErrorBoundary><Stale /></ErrorBoundary>);
+    expect(document.body.textContent).not.toMatch(/TypeError|dynamically imported|EventsPage|\.js/);
+  });
+
+  it('Reload page reloads, and keeps what is stored', async () => {
+    const u = userEvent.setup();
+    const reload = vi.fn();
+    localStorage.setItem('boothduty_events_v1', '{}');
+    render(<ErrorBoundary onReload={reload}><Stale /></ErrorBoundary>);
+    await u.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('boothduty_events_v1')).toBe('{}');
+  });
+
+  it('an ordinary error still gets the usual screen', () => {
+    const Broken: React.FC = () => {
+      throw new Error('Something broke');
+    };
+    render(<ErrorBoundary><Broken /></ErrorBoundary>);
+    expect(screen.getByText('Something went wrong')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  });
+
+  it('Reset cache describes what it really does: it no longer re-seeds a demo schedule', () => {
+    const Broken: React.FC = () => {
+      throw new Error('Something broke');
+    };
+    render(<ErrorBoundary><Broken /></ErrorBoundary>);
+    expect(screen.getByRole('button', { name: /Reset cache/ }).getAttribute('title')).not.toMatch(/demo/i);
+  });
+});

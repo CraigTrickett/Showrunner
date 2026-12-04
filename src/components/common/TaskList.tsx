@@ -219,11 +219,22 @@ export const TaskList: React.FC<TaskListProps> = ({
                     type="date"
                     aria-label={`Due date of task ${task.title}`}
                     value={task.dueDate ?? ''}
-                    onChange={(e) => onUpdate(task.id, { dueDate: e.target.value || undefined })}
+                    onChange={(e) => onUpdate(task.id, { dueDate: e.target.value || undefined, dateIndicative: undefined })}
                     className={`${inlineFieldClass} ${overdue ? 'font-semibold text-[#9e1b16]' : ''}`}
                     title={task.dueDate ? formatDate(task.dueDate) : 'No due date'}
                   />
                   {overdue && <span className="px-2 text-[11px] font-semibold text-[#9e1b16]">Overdue</span>}
+                  {task.dateIndicative && task.dueDate && task.status === 'open' && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdate(task.id, { dateIndicative: undefined })}
+                      title="Moved across from another event as a guide. Click to confirm this date."
+                      aria-label={`Confirm the date of task ${task.title}. It was moved across from another event as a guide.`}
+                      className="focus-ring cursor-pointer rounded px-2 text-[11px] font-semibold text-[#6e4600] underline decoration-dotted"
+                    >
+                      Indicative
+                    </button>
+                  )}
                 </div>
 
                 {moduleOptions && (

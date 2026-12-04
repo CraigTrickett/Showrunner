@@ -20,6 +20,11 @@ const openDialogs: symbol[] = [];
  */
 export function useModalA11y(isOpen: boolean, onClose: () => void) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Who opened the dialog, noted while it renders: by the time effects run, a field with autoFocus has
+  // already taken the focus, and the opener could no longer be told from the dialog's own controls.
+  const openerRef = useRef<HTMLElement | null>(null);
+  if (!isOpen) openerRef.current = null;
+  else if (openerRef.current === null && typeof document !== 'undefined') openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   // The latest onClose, without making the effect re-run (and so re-focus) every time it changes.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -29,7 +34,7 @@ export function useModalA11y(isOpen: boolean, onClose: () => void) {
 
     const id = Symbol('dialog');
     openDialogs.push(id);
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const opener = openerRef.current;
     const container = containerRef.current;
     const isInnermost = () => openDialogs[openDialogs.length - 1] === id;
 

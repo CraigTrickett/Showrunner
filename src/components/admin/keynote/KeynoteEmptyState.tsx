@@ -42,7 +42,7 @@ export const KeynoteEmptyState: React.FC<KeynoteEmptyStateProps> = ({ event, onB
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby={`${uid}-title`} className="flex flex-col rounded border border-[#d8dce0] bg-white shadow-xs focus:outline-hidden">
+      <section ref={modalRef} tabIndex={-1} aria-labelledby={`${uid}-title`} className="flex flex-col glass-panel focus:outline-hidden">
         <div className="flex items-start justify-between gap-4 border-b border-[#d8dce0] bg-[#f8f9fa] p-4 sm:p-5">
           <div className="flex items-start space-x-3.5">
             <button type="button" onClick={onBack} className="focus-ring p-2 rounded text-[#46535e] hover:text-[#0063a3] hover:bg-[#e5f2f8] border border-[#d8dce0] hover:border-[#b9dcf0] bg-white transition-colors cursor-pointer" title="Back to menu" aria-label="Back to menu">

@@ -508,10 +508,21 @@ export const OtherPage: React.FC<OtherPageProps> = ({ event }) => {
               type="date"
               aria-label={`Due date of task ${task.title}`}
               value={task.dueDate ?? ''}
-              onChange={(e) => updateTask(task.id, { dueDate: e.target.value || undefined })}
+              onChange={(e) => updateTask(task.id, { dueDate: e.target.value || undefined, dateIndicative: undefined })}
               className={`${detailFieldClass} ${overdue ? 'font-semibold text-[#9e1b16]' : ''}`}
               title={task.dueDate ? formatDate(task.dueDate) : 'No due date'}
             />
+            {task.dateIndicative && task.dueDate && !done && (
+              <button
+                type="button"
+                onClick={() => updateTask(task.id, { dateIndicative: undefined })}
+                title="Moved across from another event as a guide. Click to confirm this date."
+                aria-label={`Confirm the date of task ${task.title}. It was moved across from another event as a guide.`}
+                className="focus-ring mt-1 cursor-pointer rounded px-1 text-[11px] font-semibold text-[#6e4600] underline decoration-dotted"
+              >
+                Indicative
+              </button>
+            )}
           </Field>
           <Field label="Status">
             <div className="rounded-lg border border-[#e1e5ea] bg-[#f6f8fa] px-3 py-1.5 text-xs text-[#252a2e]">

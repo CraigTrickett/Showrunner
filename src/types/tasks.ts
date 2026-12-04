@@ -17,6 +17,8 @@ export interface Task {
   raisedBy?: string;
   /** YYYY-MM-DD */
   dueDate?: string;
+  /** True when the date was moved across from another event as a guide, and nobody has confirmed it yet. */
+  dateIndicative?: boolean;
   status: TaskStatus;
   createdAt: string;
   completedAt?: string;
