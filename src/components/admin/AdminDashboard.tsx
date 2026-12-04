@@ -9,6 +9,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEventStore } from '@/store/useEventStore';
+import { AppShell } from '@/components/layout/AppShell';
+import { EventSidebar } from '@/components/layout/Sidebars';
+import { ModuleSettingsContext, useModuleSettings } from '@/lib/moduleSettings';
+import type { EventConfig } from '@/types';
 import { CoverageStats } from './CoverageStats';
 import { GoogleCalendarConnect } from './GoogleCalendarConnect';
 import { RosterLedger } from './RosterLedger';
@@ -109,18 +113,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ adminKey }) => {
   };
 
   return (
+    <ExpoFloorFrame event={currentEvent}>
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
-      {/* Admin Session Bar. Who is signed in, and logging out, live in the profile menu in the header. */}
-      <div className="flex items-center justify-end text-xs text-[#1f2f3d]">
-        <a
-          href="#/events"
-          className="focus-ring inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded text-xs font-semibold text-[#1f2f3d] hover:text-[#0063a3] hover:bg-[#e5f2f8] transition-colors cursor-pointer"
-        >
-          <History className="w-3.5 h-3.5" />
-          <span>All events</span>
-        </a>
-      </div>
-
       {/* Global Error Banner */}
       {error && (
         <div className="bg-[#fdf2f2] border border-[#f5b5b3] text-[#da3832] px-4 py-3 rounded text-xs flex items-center justify-between shadow-xs">
@@ -416,5 +410,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ adminKey }) => {
         config={currentEvent}
       />
     </div>
+    </ExpoFloorFrame>
+  );
+};
+
+/** The expo floor for an admin sits in the same shell as every other area. Staff keep their own plain page. */
+const ExpoFloorFrame: React.FC<{ event: EventConfig; children: React.ReactNode }> = ({ event, children }) => {
+  const settings = useModuleSettings(event.id);
+  return (
+    <ModuleSettingsContext.Provider value={settings}>
+      <AppShell
+        sidebar={<EventSidebar event={event} activeId="expo-booths" />}
+        title={
+          <>
+            {event.title} <span aria-hidden="true">/</span> <span className="font-semibold text-[#252a2e]">Expo Booths</span>
+          </>
+        }
+        actions={
+          <a
+            href={`#/event/${event.publicKey}`}
+            className="focus-ring flex items-center gap-1.5 rounded-lg border border-[#b9dcf0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0063a3] hover:bg-[#f1f3f6]"
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            Staff view
+          </a>
+        }
+      >
+        {children}
+      </AppShell>
+    </ModuleSettingsContext.Provider>
   );
 };

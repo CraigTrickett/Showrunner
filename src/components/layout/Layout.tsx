@@ -43,7 +43,7 @@ export const Layout: React.FC<LayoutProps> = ({
   const onMenuPage = false;
   // The events list, an event's areas, the user manager and the create page sit in the app shell: a navigation
   // panel and one pane, with their own toolbar. They take the whole window, so no navy header or footer.
-  const inShell = isAdminAuthenticated && !isStaffView && ['home', 'events', 'hub', 'module', 'users', 'new'].includes(currentRoute);
+  const inShell = isAdminAuthenticated && !isStaffView && ['home', 'events', 'hub', 'module', 'users', 'new', 'admin'].includes(currentRoute);
 
   const handleGlobalExport = () => {
     if (!config) return;

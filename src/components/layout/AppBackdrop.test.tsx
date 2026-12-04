@@ -51,7 +51,7 @@ describe('the shared page background', () => {
     expect(backdrop()).toBeTruthy();
     cleanup();
     fb.admin = 'craig_trickett@trimble.com';
-    await open('#/admin/adm_a', () => screen.findByRole('link', { name: 'Admin' }));
+    await open('#/admin/adm_a', () => screen.findByRole('link', { name: 'Staff view' }));
     expect(backdrop()).toBeTruthy();
   });
 

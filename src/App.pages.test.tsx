@@ -180,10 +180,12 @@ describe('the shell and the header', () => {
     expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
   });
 
-  it('shows Admin and Staff on the expo floor only', async () => {
+  it('the expo floor sits in the shell for an admin, with a link to the staff view', async () => {
     await open('#/admin/adm_a');
-    expect(await within(header()).findByRole('link', { name: 'Admin' })).toBeTruthy();
-    expect(within(header()).getByRole('link', { name: 'Staff' }).getAttribute('href')).toBe('#/event/pub_a');
+    expect(await screen.findByRole('link', { name: 'Staff view' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Staff view' }).getAttribute('href')).toBe('#/event/pub_a');
+    expect(navLink('Expo Booths').getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('banner')).toBeNull();
   });
 
   it('on the staff page, signed in, an admin sees Admin and Staff; the public sees only Staff and no menu', async () => {
