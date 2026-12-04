@@ -334,91 +334,109 @@ export const KeyStakeholdersPage: React.FC<KeyStakeholdersPageProps> = ({
     </>
   );
 
+  const fieldCls =
+    "w-full rounded-lg border border-[#d8dce0] bg-white px-3 py-2 text-sm text-[#252a2e] placeholder:text-[#8a949c] focus:border-[#0063a3] focus:outline-hidden focus:ring-2 focus:ring-[#0063a3]/20";
+  const labelCls = "mb-1 block text-xs font-semibold text-[#252a2e]";
+  const groupCls = "space-y-3 rounded-xl border border-[#e1e5ea] bg-white p-4";
+  const groupTitleCls = "text-[11px] font-bold uppercase tracking-wide text-[#46535e]";
+
   const detail = isFormOpen ? (
     <form
       onSubmit={handleSubmit}
       aria-labelledby="stakeholder-form-title"
-      className="space-y-4 p-5"
+      className="mx-auto flex max-w-2xl flex-col gap-4 p-5"
     >
-      <div className="flex items-center justify-between">
-        <h2
-          id="stakeholder-form-title"
-          className="text-sm font-bold text-[#0063a3] flex items-center gap-1.5"
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e5f2f8] text-[#0063a3]"
         >
-          <Briefcase className="w-4 h-4" />
-          <span>
+          <Briefcase className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2
+            id="stakeholder-form-title"
+            className="text-lg font-bold text-[#252a2e]"
+          >
             {editingId ? "Edit Stakeholder Contact" : "Add New Key Stakeholder"}
-          </span>
-        </h2>
-        <button
-          type="button"
-          onClick={resetForm}
-          className="text-xs text-[#5b6770] hover:text-[#252a2e] cursor-pointer"
-        >
-          Cancel
-        </button>
+          </h2>
+          <p className="text-xs text-[#5b6770]">
+            Fields marked * are required.
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div>
-          <label
-            htmlFor="sh-first"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
-            First Name *
-          </label>
-          <input
-            id="sh-first"
-            type="text"
-            required
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="e.g. Sarah"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
-          />
+      <fieldset className={groupCls}>
+        <legend className={`${groupTitleCls} px-1`}>Name</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="sh-first" className={labelCls}>
+              First Name *
+            </label>
+            <input
+              id="sh-first"
+              type="text"
+              required
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="e.g. Sarah"
+              className={fieldCls}
+            />
+          </div>
+          <div>
+            <label htmlFor="sh-last" className={labelCls}>
+              Surname / Last Name *
+            </label>
+            <input
+              id="sh-last"
+              type="text"
+              required
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="e.g. Chen"
+              className={fieldCls}
+            />
+          </div>
         </div>
+      </fieldset>
 
-        <div>
-          <label
-            htmlFor="sh-last"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
-            Surname / Last Name *
-          </label>
-          <input
-            id="sh-last"
-            type="text"
-            required
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            placeholder="e.g. Chen"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
-          />
+      <fieldset className={groupCls}>
+        <legend className={`${groupTitleCls} px-1`}>Contact details</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="sh-email" className={labelCls}>
+              Email Address *
+            </label>
+            <input
+              id="sh-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="sarah.chen@trimble.com"
+              className={fieldCls}
+            />
+          </div>
+          <div>
+            <label htmlFor="sh-phone" className={labelCls}>
+              Phone (Optional)
+            </label>
+            <input
+              id="sh-phone"
+              type="text"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+1 (415) 555-0199"
+              className={fieldCls}
+            />
+          </div>
         </div>
+      </fieldset>
 
+      <fieldset className={groupCls}>
+        <legend className={`${groupTitleCls} px-1`}>Role</legend>
         <div>
-          <label
-            htmlFor="sh-email"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
-            Email Address *
-          </label>
-          <input
-            id="sh-email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="sarah.chen@trimble.com"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="sh-team"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
+          <label htmlFor="sh-team" className={labelCls}>
             Team / Department
           </label>
           <input
@@ -427,7 +445,7 @@ export const KeyStakeholdersPage: React.FC<KeyStakeholdersPageProps> = ({
             value={team}
             onChange={(e) => setTeam(e.target.value)}
             placeholder="e.g. Executive Leadership"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
+            className={fieldCls}
             list="team-suggestions"
           />
           <datalist id="team-suggestions">
@@ -436,95 +454,70 @@ export const KeyStakeholdersPage: React.FC<KeyStakeholdersPageProps> = ({
             ))}
           </datalist>
         </div>
-      </div>
 
-      {/* Involved With Multiple Area Tags */}
-      <div>
-        <span className="mb-1.5 block text-[11px] font-semibold text-[#252a2e]">
-          Involved with
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {INVOLVED_AREAS_OPTIONS.map((area) => {
-            const isChecked = involvedWith.includes(area);
-            return (
-              <button
-                key={area}
-                type="button"
-                aria-pressed={isChecked}
-                onClick={() => toggleInvolvedArea(area)}
-                className={`focus-ring px-2.5 py-1 rounded text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 border ${
-                  isChecked
-                    ? "bg-[#0063a3] text-white border-[#0063a3]"
-                    : "bg-white text-[#46535e] border-[#d8dce0] hover:border-[#0063a3]"
-                }`}
-              >
-                {isChecked && <Check className="w-3 h-3" />}
-                <span>{area}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label
-            htmlFor="sh-phone"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
-            Phone (Optional)
-          </label>
-          <input
-            id="sh-phone"
-            type="text"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+1 (415) 555-0199"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
-          />
+          <span className={labelCls}>Involved with</span>
+          <div className="flex flex-wrap gap-1.5">
+            {INVOLVED_AREAS_OPTIONS.map((area) => {
+              const isChecked = involvedWith.includes(area);
+              return (
+                <button
+                  key={area}
+                  type="button"
+                  aria-pressed={isChecked}
+                  onClick={() => toggleInvolvedArea(area)}
+                  className={`focus-ring flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                    isChecked
+                      ? "border-[#0063a3] bg-[#0063a3] text-white"
+                      : "border-[#d8dce0] bg-white text-[#46535e] hover:border-[#0063a3]"
+                  }`}
+                >
+                  {isChecked && <Check className="h-3 w-3" />}
+                  <span>{area}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div>
-          <label
-            htmlFor="sh-notes"
-            className="block text-[11px] font-semibold text-[#252a2e] mb-1"
-          >
+          <label htmlFor="sh-notes" className={labelCls}>
             Role & Briefing Notes
           </label>
-          <input
+          <textarea
             id="sh-notes"
-            type="text"
+            rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Keynote opening speaker, VIP escort liaison"
-            className="w-full bg-white border border-[#d8dce0] focus:border-[#0063a3] rounded px-3 py-1.5 text-xs text-[#252a2e] focus:outline-hidden"
+            className={`${fieldCls} resize-y`}
           />
         </div>
-      </div>
+      </fieldset>
 
       {!editingId && (
-        <label className="flex items-center gap-2 cursor-pointer text-xs text-[#46535e]">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#46535e]">
           <input
             type="checkbox"
             checked={alsoAddToBoothRoster}
             onChange={(e) => setAlsoAddToBoothRoster(e.target.checked)}
-            className="rounded accent-[#0063a3] cursor-pointer"
+            className="cursor-pointer rounded accent-[#0063a3]"
           />
           <span>Also add to the booth staff roster</span>
         </label>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-2">
+      <div className="flex items-center justify-end gap-2 border-t border-[#e1e5ea] pt-4">
         <button
           type="button"
           onClick={resetForm}
-          className="focus-ring px-3 py-1.5 rounded text-xs font-semibold text-[#46535e] hover:text-[#252a2e] bg-white border border-[#d8dce0] cursor-pointer"
+          className="focus-ring cursor-pointer rounded-lg border border-[#d8dce0] bg-white px-4 py-2 text-xs font-semibold text-[#46535e] hover:text-[#252a2e]"
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="focus-ring px-4 py-1.5 rounded text-xs font-semibold bg-[#0063a3] hover:bg-[#005084] text-white shadow-xs cursor-pointer"
+          className="focus-ring cursor-pointer rounded-lg bg-[#0063a3] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#005084]"
         >
           {editingId ? "Save changes" : "Add to directory"}
         </button>
