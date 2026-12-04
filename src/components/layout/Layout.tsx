@@ -6,6 +6,7 @@ import { subscribeToConnectivity, type ConnectivityStatus } from '@/lib/firebase
 import { ToastContainer } from '@/components/common/Toast';
 import { AppBackdrop } from './AppBackdrop';
 import { ProfileMenu } from './ProfileMenu';
+import { SessionContext } from './session';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -39,7 +40,10 @@ export const Layout: React.FC<LayoutProps> = ({
   const onExpoFloor = currentRoute === 'admin' || currentRoute === 'staff';
   // The shared background is for the admin side. The staff page is used on phones on the show floor and stays plain.
   const showBackdrop = currentRoute !== 'staff';
-  const onMenuPage = currentRoute === 'home' || currentRoute === 'hub' || currentRoute === 'module' || currentRoute === 'users';
+  const onMenuPage = false;
+  // The events list, an event's areas, the user manager and the create page sit in the app shell: a navigation
+  // panel and one pane, with their own toolbar. They take the whole window, so no navy header or footer.
+  const inShell = isAdminAuthenticated && !isStaffView && ['home', 'events', 'hub', 'module', 'users', 'new'].includes(currentRoute);
 
   const handleGlobalExport = () => {
     if (!config) return;
@@ -60,6 +64,18 @@ export const Layout: React.FC<LayoutProps> = ({
       window.location.hash = '#/';
     }
   };
+
+  if (inShell) {
+    return (
+      <SessionContext.Provider value={{ adminEmail, onSignOut, connectivity }}>
+        <div className="relative isolate font-sans text-[#252a2e]">
+          <AppBackdrop />
+          {children}
+          <ToastContainer />
+        </div>
+      </SessionContext.Provider>
+    );
+  }
 
   return (
     <div className={`relative isolate text-[#252a2e] min-h-screen flex flex-col font-sans ${showBackdrop ? '' : 'bg-[#f1f3f6]'}`}>

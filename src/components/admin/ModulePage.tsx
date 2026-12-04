@@ -6,6 +6,9 @@ import { PageSpinner } from '@/components/common/PageSpinner';
 import { NotFoundPage } from '@/components/common/NotFoundPage';
 import { EventsUnavailable } from '@/components/home/EventsUnavailable';
 import { useEvents } from '@/components/home/useEvents';
+import { AppShell } from '@/components/layout/AppShell';
+import { EventSidebar } from '@/components/layout/Sidebars';
+import { ADMIN_MODULES } from '@/data/adminModules';
 import { resolveModuleScreen } from './moduleScreens';
 
 interface ModulePageProps {
@@ -52,13 +55,24 @@ export const ModulePage: React.FC<ModulePageProps> = ({ eventId, moduleId }) => 
   if (isExpoFloor || shared !== eventId) return <PageSpinner />;
   if (!Screen) return <NotFoundPage message="That area does not exist." />;
 
+  const moduleTitle = ADMIN_MODULES.find((m) => m.id === moduleId)?.title ?? moduleId;
+
   return (
-    <Suspense fallback={<PageSpinner />}>
-      <Screen
-        event={event}
-        onBack={() => go(hrefs.hub(event.id))}
-        onOpenModule={(id) => go(id === 'expo-booths' ? hrefs.admin(event.adminKey) : hrefs.module(event.id, id))}
-      />
-    </Suspense>
+    <AppShell
+      sidebar={<EventSidebar event={event} activeId={moduleId} />}
+      title={
+        <>
+          {event.title} <span aria-hidden="true">/</span> <span className="font-semibold text-[#252a2e]">{moduleTitle}</span>
+        </>
+      }
+    >
+      <Suspense fallback={<PageSpinner />}>
+        <Screen
+          event={event}
+          onBack={() => go(hrefs.events)}
+          onOpenModule={(id) => go(id === 'expo-booths' ? hrefs.admin(event.adminKey) : hrefs.module(event.id, id))}
+        />
+      </Suspense>
+    </AppShell>
   );
 };

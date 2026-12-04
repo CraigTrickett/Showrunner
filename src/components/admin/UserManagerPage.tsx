@@ -1,6 +1,6 @@
 import { hrefs } from '@/lib/route';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Copy, Loader2, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Copy, Loader2, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { createAdminInvite, grantAdminUser, listAdminUsers, revokeAdminUser, type AdminUserList } from '@/lib/firebase';
 import { inviteGmailCompose, inviteMailto, inviteMessage } from '@/lib/authAction';
 import { isPrivateAddress, rebaseLink } from '@/lib/appAddress';
@@ -133,17 +133,9 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby={`${uid}-title`} className="flex flex-col rounded border border-[#d8dce0] bg-white shadow-xs focus:outline-hidden">
-        <div className="flex items-start gap-3.5 border-b border-[#d8dce0] bg-[#f8f9fa] p-4 sm:p-5">
-          <a
-            href={hrefs.home}
-            aria-label="Back to menu"
-            title="Back to menu"
-            className="focus-ring cursor-pointer rounded border border-[#d8dce0] bg-white p-2 text-[#46535e] transition-colors hover:border-[#b9dcf0] hover:bg-[#e5f2f8] hover:text-[#0063a3]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </a>
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
+      <section ref={modalRef} tabIndex={-1} aria-labelledby={`${uid}-title`} className="flex flex-col focus:outline-hidden">
+        <div className="flex items-start gap-3.5 border-b border-[#e1e5ea] pb-4">
           <div>
             <h1 id={`${uid}-title`} className="flex items-center gap-2 text-lg font-bold text-[#252a2e]">
               <ShieldCheck className="h-5 w-5 text-[#0063a3]" aria-hidden="true" />
@@ -155,7 +147,7 @@ export const UserManagerPage: React.FC<UserManagerPageProps> = ({ currentEmail }
           </div>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto bg-[#f8f9fa] p-4 sm:p-5">
+        <div className="flex-1 space-y-4 pt-4">
           <form onSubmit={grant} aria-label="Grant admin access" className="flex flex-wrap items-end gap-2 rounded border border-[#d8dce0] bg-white p-4 shadow-2xs">
             <div className="min-w-[240px] flex-1">
               <label htmlFor={`${uid}-email`} className="mb-1 block text-[11px] font-semibold text-[#252a2e]">

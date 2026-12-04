@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { AdminLogin } from '@/components/admin/AdminLogin';
 import { DatabaseRequiredScreen } from '@/components/common/DatabaseRequiredScreen';
@@ -13,15 +12,23 @@ import { ensurePublicLinks, isFirebaseConfigured, retryAdminCheck, subscribeToAd
 import type { AdminAuthStatus } from '@/lib/firebase';
 import { hrefs, isAdminOnlyRoute, parseRoute } from '@/lib/route';
 import type { Route } from '@/lib/route';
+import { EventsFrame } from '@/components/layout/Sidebars';
 
 // Pages load when they are first visited, so the staff page, for example, does not carry the admin screens.
-const HubPage = lazy(() => import('@/components/home/HubPage').then((m) => ({ default: m.HubPage })));
 const EventsPage = lazy(() => import('@/components/home/EventsPage').then((m) => ({ default: m.EventsPage })));
 const ModulePage = lazy(() => import('@/components/admin/ModulePage').then((m) => ({ default: m.ModulePage })));
 const UserManagerPage = lazy(() => import('@/components/admin/UserManagerPage').then((m) => ({ default: m.UserManagerPage })));
 const CreateEventWizard = lazy(() => import('@/components/wizard/CreateEventWizard').then((m) => ({ default: m.CreateEventWizard })));
 const AdminDashboard = lazy(() => import('@/components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const StaffShiftPicker = lazy(() => import('@/components/staff/StaffShiftPicker').then((m) => ({ default: m.StaffShiftPicker })));
+
+/** An event's bare address has no page of its own: it opens the Overview. */
+function GoToOverview({ eventId }: { eventId: string }) {
+  useEffect(() => {
+    window.location.replace(hrefs.module(eventId, 'overview'));
+  }, [eventId]);
+  return <PageSpinner />;
+}
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
@@ -87,28 +94,24 @@ export default function App() {
       <Suspense fallback={<PageSpinner />}>
         {needsAdmin && authReady && adminEmail && (
           <>
-            {route.name === 'home' && <HubPage />}
-            {route.name === 'hub' && <HubPage eventId={route.eventId} />}
+            {/* Showrunner opens on the list of events. An event's own address goes straight to its Overview. */}
+            {route.name === 'home' && <EventsPage />}
+            {route.name === 'hub' && <GoToOverview eventId={route.eventId} />}
             {route.name === 'module' && <ModulePage eventId={route.eventId} moduleId={route.moduleId} />}
-            {route.name === 'users' && <UserManagerPage currentEmail={adminEmail} />}
+            {route.name === 'users' && (
+              <EventsFrame view="users" title="User Manager">
+                <UserManagerPage currentEmail={adminEmail} />
+              </EventsFrame>
+            )}
             {route.name === 'events' && <EventsPage />}
             {route.name === 'new' && (
-              <div className="space-y-6">
-                <div className="max-w-3xl mx-auto px-4 pt-6 text-xs">
-                  <a
-                    href={hrefs.home}
-                    className="focus-ring inline-flex items-center space-x-1.5 px-2.5 py-1.5 -ml-2.5 rounded text-xs font-semibold text-[#46535e] hover:text-[#0063a3] hover:bg-[#e5f2f8] transition-colors"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Back to menu</span>
-                  </a>
-                </div>
+              <EventsFrame view="new" title="New event">
                 <CreateEventWizard
                   onEventCreated={(adminKey) => {
                     window.location.hash = hrefs.admin(adminKey);
                   }}
                 />
-              </div>
+              </EventsFrame>
             )}
           </>
         )}

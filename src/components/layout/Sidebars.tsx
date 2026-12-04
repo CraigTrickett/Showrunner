@@ -1,0 +1,117 @@
+import React from 'react';
+import { ArrowLeft, Archive, Calendar, History, PlusCircle, ShieldCheck, ExternalLink, LayoutDashboard, Layers } from 'lucide-react';
+import { ADMIN_MODULES } from '@/data/adminModules';
+import type { AdminModuleCategory } from '@/types/adminHub';
+import type { EventConfig } from '@/types';
+import { MODULE_ICONS } from '@/components/admin/moduleIcons';
+import { useModuleSettings } from '@/lib/moduleSettings';
+import { hrefs } from '@/lib/route';
+import { formatDate } from '@/lib/utils';
+import { AppShell, NavBrand, NavGroup, NavItem } from './AppShell';
+
+const GROUPS: AdminModuleCategory[] = ['Operations', 'Programming', 'Commercial', 'Logistics'];
+/** Kept at the foot of the panel, below the grouped areas. */
+const FOOT = ['badging-registration', 'other'];
+
+/** The panel inside an event: every area, grouped by category, with Overview on top. */
+export const EventSidebar: React.FC<{ event: EventConfig; activeId?: string }> = ({ event, activeId }) => {
+  const { notRequired } = useModuleSettings(event.id);
+
+  const link = (id: string) => {
+    const m = ADMIN_MODULES.find((x) => x.id === id);
+    if (!m) return null;
+    const external = id === 'expo-booths';
+    return (
+      <NavItem
+        key={id}
+        href={external ? hrefs.admin(event.adminKey) : hrefs.module(event.id, id)}
+        icon={MODULE_ICONS[m.iconName] || Layers}
+        label={m.title}
+        current={activeId === id}
+        // Not required is the more useful thing to say, so it wins over soon.
+        tag={notRequired.has(id) ? 'Not required' : m.status === 'coming_soon' ? 'Soon' : undefined}
+        dim={notRequired.has(id) || m.status === 'coming_soon'}
+        trailing={external ? <ExternalLink className="h-3 w-3 shrink-0 text-[#7c8791]" aria-label="Opens the expo floor" /> : undefined}
+      />
+    );
+  };
+
+  return (
+    <>
+      <NavBrand />
+      <a
+        href={hrefs.events}
+        className="focus-ring mb-1 block rounded-xl border border-white/80 bg-white/75 px-3 py-2 hover:bg-white"
+      >
+        <span className="flex items-center gap-1 text-[11px] font-semibold text-[#0063a3]">
+          <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+          All events
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] font-bold text-[#252a2e]">{event.title}</span>
+        <span className="block truncate text-[11px] text-[#5b6770]">
+          {[event.location, event.startDate && formatDate(event.startDate)].filter(Boolean).join(' · ')}
+        </span>
+      </a>
+
+      <NavItem href={hrefs.module(event.id, 'overview')} icon={LayoutDashboard} label="Overview" current={activeId === 'overview'} />
+      {GROUPS.map((category) => {
+        const ids = ADMIN_MODULES.filter((m) => m.category === category && m.id !== 'overview' && !FOOT.includes(m.id)).map((m) => m.id);
+        if (ids.length === 0) return null;
+        return (
+          <div key={category} role="group" aria-label={category}>
+            <NavGroup label={category} />
+            {ids.map(link)}
+          </div>
+        );
+      })}
+      <div className="mt-auto border-t border-white/70 pt-2">{FOOT.map(link)}</div>
+    </>
+  );
+};
+
+export type EventsFilter = 'all' | 'upcoming' | 'past';
+
+/** The panel on the events list: filters, and the places that are not about one event. */
+export const EventsSidebar: React.FC<{
+  filter: EventsFilter;
+  counts?: Record<EventsFilter, number>;
+  onFilter: (f: EventsFilter) => void;
+  view?: 'events' | 'users' | 'new';
+}> = ({ filter, counts, onFilter, view = 'events' }) => {
+  const item = (f: EventsFilter, label: string, Icon: React.ElementType) => {
+    const current = view === 'events' && filter === f;
+    return (
+      <a
+        key={f}
+        href={hrefs.events}
+        aria-current={current ? 'page' : undefined}
+        onClick={() => onFilter(f)}
+        className={`focus-ring flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] transition-colors ${current ? 'bg-[#0063a3] font-semibold text-white' : 'text-[#252a2e] hover:bg-white/70'}`}
+      >
+        <Icon className={`h-4 w-4 shrink-0 ${current ? 'text-white' : 'text-[#0063a3]'}`} aria-hidden="true" />
+        <span className="flex-1">{label}</span>
+        {counts && <span className={`text-[11px] ${current ? 'text-white/90' : 'text-[#5b6770]'}`}>{counts[f]}</span>}
+      </a>
+    );
+  };
+  return (
+    <>
+      <NavBrand />
+      <NavGroup label="Events" />
+      {item('all', 'All events', History)}
+      {item('upcoming', 'Upcoming', Calendar)}
+      {item('past', 'Past', Archive)}
+      <div className="mt-auto border-t border-white/70 pt-2">
+        <NavItem href={hrefs.users} icon={ShieldCheck} label="User Manager" current={view === 'users'} />
+        <NavItem href={hrefs.new} icon={PlusCircle} label="New event" current={view === 'new'} />
+      </div>
+    </>
+  );
+};
+
+/** The shell for pages that are not about one event: the user manager and the create page. */
+export const EventsFrame: React.FC<{ view: 'users' | 'new'; title: string; children: React.ReactNode }> = ({ view, title, children }) => (
+  <AppShell sidebar={<EventsSidebar view={view} filter="all" onFilter={() => {}} />} title={<span className="font-semibold text-[#252a2e]">{title}</span>}>
+    {children}
+  </AppShell>
+);

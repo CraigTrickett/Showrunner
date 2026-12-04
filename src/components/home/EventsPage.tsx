@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, ExternalLink, History, Loader2, MapPin, Plus, Search, Trash2, Users } from 'lucide-react';
+import { ChevronRight, Clock, ExternalLink, Loader2, MapPin, Plus, Search, Trash2, Users } from 'lucide-react';
 import { deleteEventRemote } from '@/lib/firebase';
 import { storage } from '@/lib/storage';
 import { formatDate } from '@/lib/utils';
 import { toast } from '@/components/common/Toast';
+import { AppShell } from '@/components/layout/AppShell';
+import { EventsSidebar, type EventsFilter } from '@/components/layout/Sidebars';
+import { hrefs } from '@/lib/route';
 import type { EventConfig } from '@/types';
 import { useEvents } from './useEvents';
 
@@ -11,12 +14,17 @@ export const EventsPage: React.FC = () => {
   const { events, loading, failed, retry, remove } = useEvents();
   const [query, setQuery] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<EventsFilter>('all');
+  const today = new Date().toISOString().slice(0, 10);
+  const isPast = (e: EventConfig) => Boolean(e.endDate) && e.endDate < today;
+  const counts = useMemo(() => ({ all: events.length, upcoming: events.filter((e) => !isPast(e)).length, past: events.filter(isPast).length }), [events, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return events;
-    return events.filter((e) => e.title.toLowerCase().includes(q) || (e.location && e.location.toLowerCase().includes(q)));
-  }, [events, query]);
+    const byFilter = events.filter((e) => filter === 'all' || (filter === 'past' ? isPast(e) : !isPast(e)));
+    if (!q) return byFilter;
+    return byFilter.filter((e) => e.title.toLowerCase().includes(q) || (e.location && e.location.toLowerCase().includes(q)));
+  }, [events, query, filter, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDelete = async (evt: EventConfig) => {
     if (!window.confirm(`Permanently delete "${evt.title}"? This removes it for everyone and cannot be undone.`)) return;
@@ -30,22 +38,23 @@ export const EventsPage: React.FC = () => {
     else toast.info(`"${evt.title}" was removed locally.`);
   };
 
+  const newEventButton = (
+    <a href={hrefs.new} className="focus-ring flex items-center gap-1.5 rounded-lg bg-[#0063a3] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#005084]">
+      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+      New event
+    </a>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 shrink-0 rounded border border-[#b9dcf0] bg-[#e5f2f8] p-2 text-[#0063a3]">
-            <History className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-[#252a2e]">Events</h1>
-            <p className="mt-0.5 max-w-sm text-xs text-[#1f2f3d]">Select an event to open its workspace, or create a brand new expo schedule.</p>
-          </div>
-        </div>
-        <a href="#/new" className="focus-ring flex items-center gap-1.5 rounded bg-[#0063a3] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#005084]">
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          New event
-        </a>
+    <AppShell
+      sidebar={<EventsSidebar filter={filter} counts={counts} onFilter={setFilter} />}
+      title={<span className="font-semibold text-[#252a2e]">{filter === 'upcoming' ? 'Upcoming events' : filter === 'past' ? 'Past events' : 'All events'}</span>}
+      actions={newEventButton}
+    >
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+      <div>
+        <h1 className="text-xl font-bold text-[#252a2e]">Events</h1>
+        <p className="mt-0.5 max-w-md text-xs text-[#46535e]">Select an event to open its workspace, or create a brand new expo schedule.</p>
       </div>
 
       {failed && events.length > 0 && (
@@ -58,7 +67,7 @@ export const EventsPage: React.FC = () => {
       )}
 
       <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#1f2f3d]" aria-hidden="true" />
+        <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#46535e]" aria-hidden="true" />
         <label htmlFor="events-search" className="sr-only">Filter events</label>
         <input
           id="events-search"
@@ -66,7 +75,7 @@ export const EventsPage: React.FC = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter events by name or location..."
-          className="w-full rounded border border-[#d8dce0] bg-white py-1.5 pl-8 pr-3 text-xs text-[#252a2e] focus:border-[#0063a3] focus:outline-hidden focus:shadow-[0_0_0_3px_rgba(0,99,163,0.18)]"
+          className="w-full rounded-[10px] border border-transparent bg-[#e8ecf0] py-1.5 pl-8 pr-3 text-xs text-[#252a2e] focus:border-[#0063a3] focus:bg-white focus:outline-hidden focus:shadow-[0_0_0_3px_rgba(0,99,163,0.18)]"
         />
       </div>
 
@@ -93,15 +102,23 @@ export const EventsPage: React.FC = () => {
           )}
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-1">
           {shown.map((evt) => (
-            <li key={evt.id} className="flex flex-col gap-3 rounded border border-[#d8dce0] bg-[#f8f9fa] p-3.5 hover:border-[#b9dcf0] hover:bg-white sm:flex-row sm:items-center sm:justify-between">
+            <li key={evt.id} className="group relative flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-[#e8f1f8] focus-within:bg-[#e8f1f8]">
+              <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0063a3] text-xs font-bold text-white">
+                {evt.title.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+              </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-sm font-bold text-[#252a2e]">{evt.title}</h2>
-                  <span className="shrink-0 rounded bg-[#e5f2f8] px-1.5 py-0.5 text-[10px] font-semibold text-[#0063a3]">{evt.staffCapacityPerSlot} staff/shift</span>
+                  <h2 className="truncate text-sm font-bold text-[#252a2e]">
+                    <a href={hrefs.module(evt.id, 'overview')} aria-label={`Open ${evt.title}`} className="focus-ring rounded after:absolute after:inset-0 after:content-['']">
+                      {evt.title}
+                    </a>
+                  </h2>
+                  <span className="shrink-0 rounded-full bg-[#e5f2f8] px-2 py-0.5 text-[10px] font-semibold text-[#0063a3]">{evt.staffCapacityPerSlot} staff/shift</span>
+                  {isPast(evt) && <span className="shrink-0 rounded-full bg-[#e8ecf0] px-2 py-0.5 text-[10px] font-semibold text-[#46535e]">Past</span>}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-[#1f2f3d]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11px] text-[#46535e]">
                   <span className="flex items-center gap-1">
                     <Clock className="h-3 w-3 text-[#0063a3]" aria-hidden="true" />
                     <span>
@@ -117,11 +134,8 @@ export const EventsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
-                <a href={`#/hub/${evt.id}`} aria-label={`Open ${evt.title}`} className="focus-ring flex items-center gap-1 rounded bg-[#0063a3] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#005084]">
-                  Open
-                </a>
-                <a href={`#/event/${evt.publicKey}`} aria-label={`Staff sign-up for ${evt.title}`} className="focus-ring flex items-center gap-1 rounded border border-[#0063a3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0063a3] hover:bg-[#f1f3f6]">
+              <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+                <a href={`#/event/${evt.publicKey}`} aria-label={`Staff sign-up for ${evt.title}`} className="focus-ring flex items-center gap-1 rounded-lg border border-[#b9dcf0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0063a3] hover:bg-[#f1f3f6]">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Staff</span>
                 </a>
@@ -131,20 +145,23 @@ export const EventsPage: React.FC = () => {
                   disabled={deletingId === evt.id}
                   aria-label={`Delete ${evt.title}`}
                   title="Permanently delete this event"
-                  className="focus-ring cursor-pointer rounded border border-transparent p-1.5 text-[#da3832] hover:border-[#f5b5b3] hover:bg-[#fdf2f2] disabled:opacity-60"
+                  className="focus-ring cursor-pointer rounded-lg border border-transparent p-1.5 text-[#da3832] hover:border-[#f5b5b3] hover:bg-[#fdf2f2] disabled:opacity-60"
                 >
                   {deletingId === evt.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 </button>
+                <ChevronRight className="h-4 w-4 text-[#7c8791]" aria-hidden="true" />
               </div>
             </li>
           ))}
         </ul>
       )}
 
+
       <p className="flex items-center gap-1.5 border-t border-[#d8dce0] pt-3.5 text-[11px] text-[#1f2f3d]">
         <ExternalLink className="h-3 w-3 shrink-0 text-[#0063a3]" aria-hidden="true" />
         <span>Staff claim shifts via their public link without signing in.</span>
       </p>
     </div>
+    </AppShell>
   );
 };

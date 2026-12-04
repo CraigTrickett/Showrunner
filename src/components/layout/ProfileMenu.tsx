@@ -4,6 +4,8 @@ import { LogOut } from 'lucide-react';
 interface ProfileMenuProps {
   email: string;
   onSignOut: () => void;
+  /** 'dark' sits on the navy header; 'light' on the shell's pale toolbar. */
+  tone?: 'dark' | 'light';
 }
 
 const initialOf = (email: string) => (email.trim()[0] || '?').toUpperCase();
@@ -13,7 +15,7 @@ const initialOf = (email: string) => (email.trim()[0] || '?').toUpperCase();
  * manager (admins only) and log out. Opens on click, closes on Escape, on a click
  * elsewhere, or when focus leaves it, and arrow keys move between items.
  */
-export const ProfileMenu: React.FC<ProfileMenuProps> = ({ email, onSignOut }) => {
+export const ProfileMenu: React.FC<ProfileMenuProps> = ({ email, onSignOut, tone = 'dark' }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,11 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ email, onSignOut }) =>
         aria-controls={open ? menuId : undefined}
         aria-label={`Account menu for ${email}`}
         onClick={() => setOpen((v) => !v)}
-        className="focus-ring-invert flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/15 text-xs font-bold text-white transition-colors hover:bg-white/25"
+        className={
+          tone === 'light'
+            ? 'focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#004f83] text-xs font-bold text-white transition-colors hover:bg-[#003d66]'
+            : 'focus-ring-invert flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/15 text-xs font-bold text-white transition-colors hover:bg-white/25'
+        }
       >
         {initialOf(email)}
       </button>

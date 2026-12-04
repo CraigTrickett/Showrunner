@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
-  ArrowLeft,
   Plus,
   Mic,
   Calendar,
@@ -284,22 +283,13 @@ export const KeynotePage: React.FC<KeynotePageProps> = ({
     : 'Not signed off yet';
 
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 py-6 sm:px-6 lg:px-8">
-      <section ref={modalRef} tabIndex={-1} aria-labelledby="keynote-modal-title" className="flex flex-col rounded border border-[#d8dce0] bg-white shadow-xs focus:outline-hidden">
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">
+      <section ref={modalRef} tabIndex={-1} aria-labelledby="keynote-modal-title" className="flex flex-col focus:outline-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[#d8dce0] bg-[#f8f9fa]">
+        <div className="border-b border-[#e1e5ea] pb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start space-x-3.5">
-              <button
-                type="button"
-                onClick={onBack}
-                className="focus-ring p-2 rounded text-[#46535e] hover:text-[#0063a3] hover:bg-[#e5f2f8] border border-[#d8dce0] hover:border-[#b9dcf0] bg-white transition-colors cursor-pointer shrink-0 mt-0.5"
-                title="Back to menu"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
               <div>
-                <p className="text-xs text-[#46535e]">{event.title}</p>
                 <h1 id="keynote-modal-title" className="text-lg font-bold text-[#252a2e] mt-0.5 flex items-center gap-2">
                   <Mic className="w-5 h-5 text-[#0063a3]" />
                   <span>Keynote / General Session</span>
@@ -1064,18 +1054,6 @@ export const KeynotePage: React.FC<KeynotePageProps> = ({
               onRemove={(id) => tasks.commit((prev) => ({ tasks: prev.tasks.filter((t) => t.id !== id) }))}
             />
           </StageSection>
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 border-t border-[#d8dce0] bg-[#f8f9fa] flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBack}
-            className="focus-ring px-3 py-1.5 rounded text-xs font-semibold text-[#46535e] hover:text-[#0063a3] border border-[#d8dce0] hover:border-[#0063a3] bg-white transition-colors cursor-pointer flex items-center space-x-1.5"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to menu</span>
-          </button>
         </div>
       </section>
 
